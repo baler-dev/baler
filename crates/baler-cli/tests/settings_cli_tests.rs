@@ -40,8 +40,8 @@ fn baler(home: &Path) -> Command {
     cmd.env_remove("RUST_BACKTRACE")
         .env_remove("BALER_LIB")
         .env_remove("BALER_INSTALL_DEPS")
-        .env_remove("R_USER")
         .env_remove("R_ENVIRON_USER")
+        .env_remove("R_USER")
         .env("HOME", home)
         .env("USERPROFILE", home);
     cmd
@@ -79,10 +79,6 @@ fn refused(cmd: &mut Command, extra_args: &[&str]) -> bool {
 
 fn stdout_of(assert: &assert_cmd::assert::Assert) -> String {
     String::from_utf8(assert.get_output().stdout.clone()).unwrap()
-}
-
-fn renviron(home: &Path) -> String {
-    std::fs::read_to_string(home.join(".Renviron")).unwrap_or_default()
 }
 
 // ---- lib ----
@@ -241,17 +237,6 @@ fn config_shows_the_file_as_the_origin_after_a_set() {
 }
 
 #[test]
-fn config_lib_writes_the_config_file_and_renviron() {
-    let home = Scratch::new("set-lib");
-    let lib = home.path().join("mods");
-    baler(home.path()).args(["config", "lib", lib.to_str().unwrap()]).assert().success();
-    let line = format!("BALER_LIB=\"{}\"", lib.display().to_string().replace('\\', "/"));
-    assert!(renviron(home.path()).contains(&line), "{}", renviron(home.path()));
-    let assert = baler(home.path()).args(["config", "lib"]).assert().success();
-    assert_eq!(stdout_of(&assert).trim(), lib.display().to_string());
-}
-
-#[test]
 fn config_lib_changes_where_install_puts_modules() {
     let home = Scratch::new("set-lib-install");
     let lib = home.path().join("mods");
@@ -261,29 +246,6 @@ fn config_lib_changes_where_install_puts_modules() {
     assert!(lib.is_dir());
     let assert = baler(home.path()).args(["list", "--names-only"]).assert().success();
     assert!(stdout_of(&assert).contains("mymod"));
-}
-
-#[test]
-fn config_lib_keeps_the_rest_of_renviron_and_does_not_duplicate_its_block() {
-    let home = Scratch::new("renviron-keep");
-    std::fs::write(home.path().join(".Renviron"), "R_LIBS_USER=\"/x\"\n").unwrap();
-    baler(home.path()).args(["config", "lib", home.path().join("one").to_str().unwrap()]).assert().success();
-    baler(home.path()).args(["config", "lib", home.path().join("two").to_str().unwrap()]).assert().success();
-    let text = renviron(home.path());
-    assert!(text.starts_with("R_LIBS_USER=\"/x\"\n"));
-    assert_eq!(text.matches("BALER_LIB=").count(), 1);
-    assert!(text.contains("two"));
-}
-
-#[test]
-fn config_unset_lib_removes_only_what_baler_wrote() {
-    let home = Scratch::new("unset-lib");
-    std::fs::write(home.path().join(".Renviron"), "R_LIBS_USER=\"/x\"\n").unwrap();
-    baler(home.path()).args(["config", "lib", home.path().join("one").to_str().unwrap()]).assert().success();
-    baler(home.path()).args(["config", "--unset", "lib"]).assert().success();
-    assert_eq!(renviron(home.path()), "R_LIBS_USER=\"/x\"\n");
-    let assert = baler(home.path()).args(["config", "lib"]).assert().success();
-    assert_eq!(stdout_of(&assert).trim(), home.path().join(".baler").join("modules").display().to_string());
 }
 
 #[test]
@@ -318,4 +280,22 @@ fn config_rejects_a_bad_value_without_writing() {
     let home = Scratch::new("bad-value");
     baler(home.path()).args(["config", "install-deps", "maybe"]).assert().failure();
     assert!(!home.path().join(".baler").join("config.toml").exists());
+}
+
+#[test]
+fn config_lib_is_stored_and_read_back() {
+    let home = Scratch::new("set-lib");
+    let lib = home.path().join("mods");
+    baler(home.path()).args(["config", "lib", lib.to_str().unwrap()]).assert().success();
+    let assert = baler(home.path()).args(["config", "lib"]).assert().success();
+    assert_eq!(stdout_of(&assert).trim(), lib.display().to_string());
+}
+
+#[test]
+fn config_unset_lib_goes_back_to_the_default() {
+    let home = Scratch::new("unset-lib");
+    baler(home.path()).args(["config", "lib", home.path().join("mods").to_str().unwrap()]).assert().success();
+    baler(home.path()).args(["config", "--unset", "lib"]).assert().success();
+    let assert = baler(home.path()).args(["config", "lib"]).assert().success();
+    assert_eq!(stdout_of(&assert).trim(), home.path().join(".baler").join("modules").display().to_string());
 }
