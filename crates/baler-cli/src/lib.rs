@@ -273,6 +273,10 @@ enum Commands {
         /// environment variable, the config file or the default
         #[arg(long, conflicts_with_all = ["key", "value", "unset"])]
         show_origin: bool,
+
+        /// With `lib`, only change the config file and leave BALER_LIB alone
+        #[arg(long, requires = "key")]
+        no_env: bool,
     },
 
     /// Show what one installed module declared: description, license,
@@ -392,8 +396,8 @@ pub fn run() {
         Commands::List { pattern, keyword, names_only } => {
             commands::list::run(ListArgs { pattern, keyword, names_only })
         }
-        Commands::Config { key, value, unset, show_origin } => {
-            commands::config::run(ConfigArgs { key, value, unset, show_origin })
+        Commands::Config { key, value, unset, show_origin, no_env } => {
+            commands::config::run(ConfigArgs { key, value, unset, show_origin, no_env })
         }
         Commands::Show { name } => commands::show::run(ShowArgs { name }),
         Commands::Remove { name, force } => {

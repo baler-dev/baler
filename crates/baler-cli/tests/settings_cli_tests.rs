@@ -241,7 +241,7 @@ fn config_lib_changes_where_install_puts_modules() {
     let home = Scratch::new("set-lib-install");
     let lib = home.path().join("mods");
     let project = init_project(home.path(), home.path());
-    baler(home.path()).args(["config", "lib", lib.to_str().unwrap()]).assert().success();
+    baler(home.path()).args(["config", "--no-env", "lib", lib.to_str().unwrap()]).assert().success();
     baler(home.path()).args(["install", "--path", project.to_str().unwrap()]).assert().success();
     assert!(lib.is_dir());
     let assert = baler(home.path()).args(["list", "--names-only"]).assert().success();
@@ -286,7 +286,7 @@ fn config_rejects_a_bad_value_without_writing() {
 fn config_lib_is_stored_and_read_back() {
     let home = Scratch::new("set-lib");
     let lib = home.path().join("mods");
-    baler(home.path()).args(["config", "lib", lib.to_str().unwrap()]).assert().success();
+    baler(home.path()).args(["config", "--no-env", "lib", lib.to_str().unwrap()]).assert().success();
     let assert = baler(home.path()).args(["config", "lib"]).assert().success();
     assert_eq!(stdout_of(&assert).trim(), lib.display().to_string());
 }
@@ -294,8 +294,63 @@ fn config_lib_is_stored_and_read_back() {
 #[test]
 fn config_unset_lib_goes_back_to_the_default() {
     let home = Scratch::new("unset-lib");
-    baler(home.path()).args(["config", "lib", home.path().join("mods").to_str().unwrap()]).assert().success();
-    baler(home.path()).args(["config", "--unset", "lib"]).assert().success();
+    baler(home.path()).args(["config", "--no-env", "lib", home.path().join("mods").to_str().unwrap()]).assert().success();
+    baler(home.path()).args(["config", "--no-env", "--unset", "lib"]).assert().success();
     let assert = baler(home.path()).args(["config", "lib"]).assert().success();
     assert_eq!(stdout_of(&assert).trim(), home.path().join(".baler").join("modules").display().to_string());
+}
+
+#[test]
+fn no_env_needs_a_key() {
+    let home = Scratch::new("no-env-alone");
+    baler(home.path()).args(["config", "--no-env"]).assert().failure();
+}
+
+#[test]
+fn no_env_leaves_the_renviron_alone() {
+    let home = Scratch::new("no-env");
+    let lib = home.path().join("mods");
+    baler(home.path()).args(["config", "--no-env", "lib", lib.to_str().unwrap()]).assert().success();
+    assert!(!home.path().join(".Renviron").exists());
+}
+
+// Windows keeps BALER_LIB in the user environment, which a test must not touch.
+#[cfg(not(windows))]
+mod renviron {
+    use super::*;
+
+    #[test]
+    fn config_lib_writes_balerlib_for_r() {
+        let home = Scratch::new("renviron-set");
+        let lib = home.path().join("mods");
+        let assert = baler(home.path()).args(["config", "lib", lib.to_str().unwrap()]).assert().success();
+        let text = std::fs::read_to_string(home.path().join(".Renviron")).unwrap();
+        assert!(text.contains(&format!("BALER_LIB=\"{}\"", lib.display())));
+        assert!(stdout_of(&assert).contains("Restart R"));
+    }
+
+    #[test]
+    fn config_lib_keeps_the_rest_of_the_renviron() {
+        let home = Scratch::new("renviron-keep");
+        std::fs::write(home.path().join(".Renviron"), "A=1\n").unwrap();
+        baler(home.path()).args(["config", "lib", home.path().join("mods").to_str().unwrap()]).assert().success();
+        let text = std::fs::read_to_string(home.path().join(".Renviron")).unwrap();
+        assert!(text.starts_with("A=1\n"));
+    }
+
+    #[test]
+    fn config_unset_lib_removes_balerlib_for_r() {
+        let home = Scratch::new("renviron-unset");
+        std::fs::write(home.path().join(".Renviron"), "A=1\n").unwrap();
+        baler(home.path()).args(["config", "lib", home.path().join("mods").to_str().unwrap()]).assert().success();
+        baler(home.path()).args(["config", "--unset", "lib"]).assert().success();
+        assert_eq!(std::fs::read_to_string(home.path().join(".Renviron")).unwrap(), "A=1\n");
+    }
+
+    #[test]
+    fn config_unset_lib_creates_no_renviron() {
+        let home = Scratch::new("renviron-unset-none");
+        baler(home.path()).args(["config", "--unset", "lib"]).assert().success();
+        assert!(!home.path().join(".Renviron").exists());
+    }
 }
