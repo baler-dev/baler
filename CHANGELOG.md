@@ -8,7 +8,9 @@
 
     -   `baler config` lists them, `baler config <key>` prints one, `baler config <key> <value>` sets one and `baler config --unset <key>` removes one. Add `--show-origin` to the list to see where each value comes from.
     -   `install-deps` turns `baler install --install-deps` on for every run. `--no-install-deps` turns it off again for one run, and `BALER_INSTALL_DEPS` sets it for a shell.
-    -   `lib` sets where modules are installed, and writes `BALER_LIB` into `~/.Renviron` so that `{box}` finds them.
+    -   `lib` sets where modules are installed, and stores `BALER_LIB` so that `{box}` finds them: as a user environment variable on Windows, in `~/.Renviron` elsewhere. 
+    
+        -  The extra `--no-env` skips that.
 
 # v0.2.1
 
