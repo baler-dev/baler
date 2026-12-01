@@ -360,7 +360,7 @@ Fails if no module with that name is currently installed, there's nothing to acc
 
 ## Machine settings {#config}
 
-As of now, the location of the installed `box-bale` modules and whether `baler install` installs dependencies are settings of your machine, not of a module, and you can configure them. `baler config` reads and changes them in `~/.baler/config.toml`.^[There are more to be added, so stay tuned.] The layers they come from are on the [Settings](settings.qmd) page.
+As of now, the location of the installed `box-bale` modules and whether `baler install` installs dependencies are settings of your machine, not of a module, which you can configure them. `baler config` reads and changes them in `~/.baler/config.toml`.^[There are more to be added, so stay tuned.] The layers they come from are on the [Settings](settings.qmd) page.
 
 ``` bash
 baler config [--show-origin]
@@ -382,7 +382,16 @@ The keys are `install-deps` and `lib`.
 -   `lib` takes a path. It is stored as an absolute path, relative to where you run the command, unless it starts with `~/`, which is stored as typed so the file works on another machine.
 
 ::: {.callout-tip title="Rationale" collapse="true"}
-The reason of this is because the [forked `{box}` version](https://github.com/joshuamarie/box/blob/feature/baler-support/R/paths.r#L275) relies on the `BALER_LIB` environment variable, which locates the installed `box-bale` modules, and a program cannot change the environment of an R session that is already running. So `baler config lib <path>` also writes `BALER_LIB="<path>"` into your `~/.Renviron`, between two comment lines marking what `{baler}` wrote, and `baler config --unset lib` removes just that block. Restart R to pick it up. R reads `R_ENVIRON_USER` if it is set, and otherwise a `.Renviron` in the working directory instead of the one in your home directory, so a project with its own `.Renviron` needs the line there too.
+The [forked `{box}`](https://github.com/joshuamarie/box/blob/feature/baler-support/R/paths.r#L275) depends on the `BALER_LIB` environment variable for the customized location of installed `box-bale` modules, and a program cannot change the environment of a shell or R session that is already running.[^1] Else, it has to rely on the hard-coded configured `~/.baler/modules` path. `baler config lib <path>` also stores `BALER_LIB` where new processes pick it up, and you can undo it with `baler config --unset lib`.[^2]
+
+[^1]: It varies on different machines, and here's what you need to know: 
+
+    -   On Windows, it is set as a user environment variable. With this, every new process gets it, whichever R session you are in. Restart (or terminate) R to make this functional. 
+
+    -   On Linux and MacOS, the path is written and configured into `~/.Renviron`, between two comment lines marking what `{baler}` wrote, and nothing else in that file is touched. Restart R session to pick it up. R reads `R_ENVIRON_USER` if it is set, or otherwise a `.Renviron` in the working directory instead of the one in your home directory, so a project with its own `.Renviron` needs the line there too.
+
+[^2]: You can add `--no-env` to change only the config file and leave `BALER_LIB` alone. You can ignore it nonetheless. 
+
 :::
 
 The file is replaced in one step, so an interrupted command cannot leave half a file. The command also refuses to touch a file that is already invalid, and tells you which key is wrong. An environment variable beats the file, so when one is set the command still writes the file, then warns that the value that applies has not changed.
