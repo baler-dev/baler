@@ -256,8 +256,7 @@ enum Commands {
     /// only a KEY, print its value. With a KEY and a VALUE, set it. With
     /// neither, list every setting. The settings are `install-deps` (on or
     /// off: whether `baler install` also installs dependencies) and `lib`
-    /// (where modules are installed; also written to ~/.Renviron as
-    /// BALER_LIB, which {box} reads).
+    /// (where modules are installed).
     Config {
         /// `install-deps` or `lib`
         key: Option<String>,

@@ -1,4 +1,4 @@
-use anyhow::{Context, Result};
+use anyhow::Result;
 use baler_core::settings::{self, SettingsLayer, Source};
 use std::path::Path;
 
@@ -42,14 +42,6 @@ fn set(key: &str, value: &str) -> Result<()> {
     let path = settings::user_config_path()?;
     settings::set_in_file(&path, key, value)?;
     println!("Wrote {key} to {}", path.display());
-    if key == "lib" {
-        // Read back the stored value, so `~` and relative paths are already resolved.
-        let lib = settings::layer_from_file(&path)?.lib.context("lib was not saved")?;
-        let renviron = settings::renviron_path()?;
-        settings::set_renviron_lib(&renviron, Some(&lib))
-            .with_context(|| format!("lib is saved in {}, but {} was not updated", path.display(), renviron.display()))?;
-        println!("Set BALER_LIB in {}, which {{box}} reads. Restart R to use it.", renviron.display());
-    }
     warn_if_overridden(key, &path)
 }
 
@@ -59,11 +51,6 @@ fn unset(key: &str) -> Result<()> {
         println!("Removed {key} from {}", path.display());
     } else {
         println!("{key} is not set in {}", path.display());
-    }
-    if key == "lib" {
-        let renviron = settings::renviron_path()?;
-        settings::set_renviron_lib(&renviron, None)
-            .with_context(|| format!("Could not update {}", renviron.display()))?;
     }
     warn_if_overridden(key, &path)
 }
