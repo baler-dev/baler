@@ -8,6 +8,7 @@ pub mod project_files;
 pub mod ops;
 pub mod resolver;
 pub mod settings;
+pub mod user_env;
 pub mod ver;
 pub mod version;
 pub mod lockfile;

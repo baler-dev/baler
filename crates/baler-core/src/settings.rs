@@ -245,7 +245,7 @@ fn write_checked(path: &Path, text: &str) -> Result<()> {
 
 /// Replaces `path` through a temporary file next to it, so a crash cannot
 /// leave half a file.
-fn write_atomic(path: &Path, text: &str) -> Result<()> {
+pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<()> {
     let parent = path.parent().with_context(|| format!("{} has no parent directory", path.display()))?;
     std::fs::create_dir_all(parent).with_context(|| format!("Could not create {}", parent.display()))?;
     let mut temp = tempfile::NamedTempFile::new_in(parent)
