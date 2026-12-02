@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Decides whether the {box} archives on the "box-builds" release are out of
-# date.
+# Decides whether the {box} bundle on a baler release is out of date.
 #
-# Its box-source.txt records the commit the archives were built from. When that
-# differs from the commit the {box} source points at now, or there is no
-# box-source.txt yet, the archives are stale. FORCE=true rebuilds them anyway.
+# The release is TAG, or the latest baler release when TAG is empty. Its
+# box-source.txt records the commit the bundle was built from. When that differs
+# from the commit the {box} source points at now, or there is no box-source.txt
+# yet, the bundle is stale. FORCE=true rebuilds it anyway.
 #
 # Writes tag, repo, ref, sha and stale to $GITHUB_OUTPUT, or to the terminal
 # when that is not set. Needs the gh CLI and GITHUB_REPOSITORY.
@@ -20,7 +20,10 @@ emit() {
 
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}"
 
-tag="box-builds"
+tag="${TAG:-}"
+if [ -z "$tag" ]; then
+    tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+fi
 
 resolved="$(bash "$(dirname "$0")/resolve-box.sh")"
 repo="$(printf '%s\n' "$resolved" | sed -n 's/^repo=//p')"

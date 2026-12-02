@@ -88,13 +88,13 @@ jobs:
 
           ## The patched `{box}`
 
-          `{baler}` modules are loaded through a patched `{box}` for now. With R installed, `baler` fetches the build made for your R version and platform from the [`{box}` builds](https://github.com/__REPO__/releases/tag/box-builds) release:
+          `{baler}` modules are loaded through a patched `{box}` for now. With R installed, `baler` fetches the build made for your R version and platform from this release:
 
           ``` bash
           baler box install
           ```
 
-          If there is no build for your R version, compile the fork instead:
+          If this release has no build for your R version, compile the fork instead:
 
           ``` r
           pak::pak("joshuamarie/box@feature/baler-support")
@@ -122,4 +122,5 @@ jobs:
     needs: release
     uses: ./.github/workflows/refresh-box.yml
     with:
+      tag: ${{ github.ref_name }}
       force: true

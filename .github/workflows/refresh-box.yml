@@ -1,15 +1,16 @@
 name: "Refresh box"
 
-# Keeps the {box} archives on the "box-builds" release in step with the {box}
-# source. That release holds nothing else, so baler's own releases stay short.
-# It is marked as a pre-release, so it never becomes Latest.
+# Keeps the {box} bundle on a baler release in step with the {box} source. The
+# release is the tag given, or the latest baler release when none is. The bundle
+# is one file, box-binaries.tar.gz, with box-sha256sums.txt and box-source.txt
+# next to it.
 #
-# If the {box} source has moved on from the commit the archives were built from,
-# all of them are rebuilt, and they replace the old ones only when the build job
-# succeeds. A failed rebuild leaves the release as it was. The first run
-# creates the release.
+# If the {box} source has moved on from the commit the bundle was built from,
+# it is rebuilt, and it replaces the old one only when the build job succeeds.
+# A failed rebuild leaves the release as it was.
 #
-# Called by release.yml, and runnable on its own from the Actions tab.
+# Called by release.yml for the tag being released, and runnable on its own from
+# the Actions tab.
 #
 # The source is the BOX_REPO and BOX_REF repository variables, which default to
 # joshuamarie/box and feature/baler-support.
@@ -17,6 +18,9 @@ name: "Refresh box"
 on:
   workflow_call:
     inputs:
+      tag:
+        type: string
+        default: ""
       force:
         type: boolean
         default: false
@@ -24,8 +28,12 @@ on:
     - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
+      tag:
+        description: "The release to refresh, such as v0.3.0 (empty: the latest release)"
+        type: string
+        default: ""
       force:
-        description: "Rebuild even if the archives are up to date"
+        description: "Rebuild even if the bundle is up to date"
         type: boolean
         default: false
   repository_dispatch:
@@ -56,6 +64,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BOX_REPO: ${{ vars.BOX_REPO }}
           BOX_REF: ${{ vars.BOX_REF }}
+          TAG: ${{ inputs.tag }}
           FORCE: ${{ inputs.force }}
         run: bash scripts/plan-box-refresh.sh
 
@@ -69,7 +78,7 @@ jobs:
       box_ref: ${{ needs.plan.outputs.sha }}
 
   publish:
-    name: "Publish the archives to ${{ needs.plan.outputs.tag }}"
+    name: "Attach the builds to ${{ needs.plan.outputs.tag }}"
     needs: [plan, build]
     if: ${{ needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
