@@ -13,6 +13,8 @@ use sha2::{Digest, Sha256};
 
 const DEFAULT_API: &str = "https://api.github.com";
 const REPO: &str = "baler-dev/baler";
+/// The release that holds only the {box} builds for this version of baler.
+const BOX_TAG: &str = concat!("v", env!("CARGO_PKG_VERSION"), "-box-builds");
 
 /// Points the release lookup at another API root, such as a mirror or a test
 /// server. The GitHub token is only ever sent to `api.github.com`, so this
@@ -41,8 +43,8 @@ impl Release {
     }
 }
 
-/// An error that a second attempt can fix. The latest release has its {box}
-/// archives replaced every few hours (new ones go up first, then the old ones
+/// An error that a second attempt can fix. A {box} builds release can have its
+/// archives replaced by any refresh (new ones go up first, then the old ones
 /// are removed), so a download that starts just before that can find its file
 /// gone, or fetch an archive and a checksum from two different generations.
 #[derive(Debug)]
@@ -136,19 +138,14 @@ fn send(url: &str, accept: Option<&str>) -> Result<reqwest::blocking::Response> 
     }
 }
 
-/// The release marked Latest, or the one tagged `tag`.
+/// This version's {box} builds release, or the one tagged `tag`.
 pub fn fetch_release(tag: Option<&str>) -> Result<Release> {
     let root = api_root();
-    let url = match tag {
-        Some(tag) => format!("{root}/repos/{REPO}/releases/tags/{tag}"),
-        None => format!("{root}/repos/{REPO}/releases/latest"),
-    };
+    let tag = tag.unwrap_or(BOX_TAG);
+    let url = format!("{root}/repos/{REPO}/releases/tags/{tag}");
     let response = match send(&url, Some("application/vnd.github+json")) {
         Ok(response) => response,
-        Err(e) if is_not_found(&e) => match tag {
-            Some(tag) => bail!("{REPO} has no release tagged '{tag}'."),
-            None => bail!("{REPO} has no published release yet."),
-        },
+        Err(e) if is_not_found(&e) => bail!("{REPO} has no release tagged '{tag}'."),
         Err(e) => return Err(e),
     };
     response
