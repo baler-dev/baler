@@ -14,6 +14,10 @@
 
 -  Shortening `--install-deps` to `-i` as in `baler install -i`, instead of `baler install --install-deps`.
 
+## Changes
+
+-  The pre-built `{box}` files moved to their own release for each version, named `v<version>-box-builds`, and `baler box install` reads from the one that matches its version. With v0.2.1, `baler box install --tag v0.2.1-box-builds` gets the builds from that release, once it exists.
+
 # v0.2.1
 
 ## What's new
