@@ -1,28 +1,35 @@
 name: "Refresh box"
 
-# Keeps the {box} archives on the latest release in step with the {box}
-# source. The latest release is the one GitHub marks as Latest. Older releases
-# keep the archives they shipped with, and nothing but the box_* files and
-# box-source.txt on the latest release is ever touched.
+# Keeps the {box} archives on a "<version>-box-builds" release in step with the
+# {box} source. It is the one for the release_tag input, else for the release
+# marked Latest. That release holds nothing else, so baler's own releases stay short.
+# It is marked as a pre-release, so it never becomes Latest.
 #
-# If the {box} source has moved on from the commit the release was built from,
-# all the archives are rebuilt, and they replace the old ones only when every
-# build succeeds. A failed rebuild leaves the release as it was.
+# If the {box} source has moved on from the commit the archives were built from,
+# all of them are rebuilt, and they replace the old ones only when the build job
+# succeeds. A failed rebuild leaves the release as it was. The first run
+# creates the release.
 #
-# Only a release that shipped with {box} (it has a box-source.txt) is kept up to
-# date. Old releases are never retrofitted, and a release whose first {box}
-# build failed can be fixed by running this by hand with "force" ticked.
+# Called by release.yml, and runnable on its own from the Actions tab.
 #
 # The source is the BOX_REPO and BOX_REF repository variables, which default to
 # joshuamarie/box and feature/baler-support.
 
 on:
+  workflow_call:
+    inputs:
+      release_tag:
+        type: string
+        default: ""
+      force:
+        type: boolean
+        default: false
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
       force:
-        description: "Rebuild even if the release is up to date, and add {box} to a latest release that was made without it"
+        description: "Rebuild even if the archives are up to date"
         type: boolean
         default: false
   repository_dispatch:
@@ -54,6 +61,7 @@ jobs:
           BOX_REPO: ${{ vars.BOX_REPO }}
           BOX_REF: ${{ vars.BOX_REF }}
           FORCE: ${{ inputs.force }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: bash scripts/plan-box-refresh.sh
 
   build:
@@ -66,7 +74,7 @@ jobs:
       box_ref: ${{ needs.plan.outputs.sha }}
 
   publish:
-    name: "Replace the archives on ${{ needs.plan.outputs.tag }}"
+    name: "Publish the archives to ${{ needs.plan.outputs.tag }}"
     needs: [plan, build]
     if: ${{ needs.build.result == 'success' }}
     runs-on: ubuntu-24.04

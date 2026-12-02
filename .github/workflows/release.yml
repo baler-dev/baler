@@ -2,7 +2,7 @@ name: "Release"
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "!v*-box-builds"]
 
 permissions:
   contents: write
@@ -14,12 +14,9 @@ jobs:
     uses: ./.github/workflows/build-mac.yml
   windows:
     uses: ./.github/workflows/build-windows.yml
-  box:
-    uses: ./.github/workflows/build-box.yml
 
   release:
-    needs: [linux, mac, windows, box]
-    if: ${{ !cancelled() && needs.linux.result == 'success' && needs.mac.result == 'success' && needs.windows.result == 'success' }}
+    needs: [linux, mac, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,13 +25,6 @@ jobs:
         with:
           path: artifacts
           pattern: artifacts-*
-          merge-multiple: true
-
-      - uses: actions/download-artifact@v4
-        if: ${{ needs.box.result == 'success' }}
-        with:
-          path: box-artifacts
-          pattern: box-*
           merge-multiple: true
 
       - name: "Render installer scripts"
@@ -68,20 +58,34 @@ jobs:
           powershell -ExecutionPolicy Bypass -c "irm https://github.com/__REPO__/releases/download/__TAG__/baler-installer.ps1 | iex"
           ```
 
-          Or download the archive for your platform below and put `baler` on your `PATH`. Each archive comes with a `.sha256` file. Check the install with `baler --version`.
+          ## Downloads
 
-          `{baler}` modules are loaded through a patched `{box}` for now. With R installed, `baler` fetches the build made for your R version and platform from this release:
+          | Platform | Archive | Checksum |
+          |---|---|---|
+          | Linux (x86_64) | [tar.gz](__DL__/baler-x86_64-unknown-linux-gnu.tar.gz) | [sha256](__DL__/baler-x86_64-unknown-linux-gnu.tar.gz.sha256) |
+          | Linux (ARM64) | [tar.gz](__DL__/baler-aarch64-unknown-linux-gnu.tar.gz) | [sha256](__DL__/baler-aarch64-unknown-linux-gnu.tar.gz.sha256) |
+          | macOS (Apple silicon) | [tar.gz](__DL__/baler-aarch64-apple-darwin.tar.gz) | [sha256](__DL__/baler-aarch64-apple-darwin.tar.gz.sha256) |
+          | macOS (Intel) | [tar.gz](__DL__/baler-x86_64-apple-darwin.tar.gz) | [sha256](__DL__/baler-x86_64-apple-darwin.tar.gz.sha256) |
+          | Windows (x86_64) | [zip](__DL__/baler-x86_64-pc-windows-msvc.zip) | [sha256](__DL__/baler-x86_64-pc-windows-msvc.zip.sha256) |
+          | Windows (ARM64) | [zip](__DL__/baler-aarch64-pc-windows-msvc.zip) | [sha256](__DL__/baler-aarch64-pc-windows-msvc.zip.sha256) |
+
+          Unpack the archive, put `baler` on your `PATH`, and check it with `baler --version`.
+
+          ## The patched `{box}`
+
+          `{baler}` modules are loaded through a patched `{box}` for now. With R installed, `baler` fetches the build made for your R version and platform from the [`{box}` builds](https://github.com/__REPO__/releases/tag/__TAG__-box-builds) release:
 
           ``` bash
           baler box install
           ```
 
-          If this release has no build for your R version, compile the fork instead:
+          If there is no build for your R version, compile the fork instead:
 
           ``` r
           pak::pak("joshuamarie/box@feature/baler-support")
           ```
           EOF
+          sed -i -e "s|__DL__|https://github.com/__REPO__/releases/download/__TAG__|g" release-body.md
           sed -i -e "s|__REPO__|${GITHUB_REPOSITORY}|g" -e "s|__TAG__|${GITHUB_REF_NAME}|g" -e "s|__ANCHOR__|${anchor}|g" release-body.md
 
       - name: "Publish release"
@@ -94,4 +98,12 @@ jobs:
             artifacts/*.sha256
             baler-installer.sh
             baler-installer.ps1
-            box-artifacts/*
+
+  # Runs after the release is out, so a failed {box} build never blocks it.
+  # It is forced so that every baler release also picks up a new R version.
+  box:
+    needs: release
+    uses: ./.github/workflows/refresh-box.yml
+    with:
+      release_tag: ${{ github.ref_name }}
+      force: true
