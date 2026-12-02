@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Decides whether the {box} archives on a "<version>-box-builds" release are
-# out of date. The version is RELEASE_TAG, else the release marked Latest.
+# Decides whether the {box} archives on the "box-builds" release are out of
+# date.
 #
 # Its box-source.txt records the commit the archives were built from. When that
 # differs from the commit the {box} source points at now, or there is no
@@ -20,16 +20,7 @@ emit() {
 
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}"
 
-base="${RELEASE_TAG:-}"
-if [ -z "$base" ]; then
-    base="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
-fi
-if [ -z "$base" ]; then
-    echo "There is no release yet, so there is nothing to refresh."
-    emit stale false
-    exit 0
-fi
-tag="$base-box-builds"
+tag="box-builds"
 
 resolved="$(bash "$(dirname "$0")/resolve-box.sh")"
 repo="$(printf '%s\n' "$resolved" | sed -n 's/^repo=//p')"

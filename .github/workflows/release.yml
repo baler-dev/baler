@@ -2,7 +2,7 @@ name: "Release"
 
 on:
   push:
-    tags: ["v*", "!v*-box-builds"]
+    tags: ["v*"]
 
 permissions:
   contents: write
@@ -88,7 +88,7 @@ jobs:
 
           ## The patched `{box}`
 
-          `{baler}` modules are loaded through a patched `{box}` for now. With R installed, `baler` fetches the build made for your R version and platform from the [`{box}` builds](https://github.com/__REPO__/releases/tag/__TAG__-box-builds) release:
+          `{baler}` modules are loaded through a patched `{box}` for now. With R installed, `baler` fetches the build made for your R version and platform from the [`{box}` builds](https://github.com/__REPO__/releases/tag/box-builds) release:
 
           ``` bash
           baler box install
@@ -122,5 +122,4 @@ jobs:
     needs: release
     uses: ./.github/workflows/refresh-box.yml
     with:
-      release_tag: ${{ github.ref_name }}
       force: true

@@ -31,7 +31,7 @@ archives=("$dir"/box_*)
 if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
     echo "Creating the $tag release"
     gh release create "$tag" --repo "$GITHUB_REPOSITORY" --prerelease --latest=false \
-        --title "{box} builds for ${tag%-box-builds}" \
+        --title "{box} builds" \
         --notes "Pre-built binaries of the patched {box}. Run \`baler box install\` to get the one that matches your R version and platform. These files are replaced whenever they are rebuilt."
 fi
 
