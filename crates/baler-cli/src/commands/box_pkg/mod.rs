@@ -1,7 +1,7 @@
 //! `baler box`: installs and inspects the patched {box} that baler modules
 //! are loaded with.
 //!
-//! The pre-built {box} archives ship on the same GitHub release as `baler`
+//! The pre-built {box} archives live on their own GitHub release, `v<version>-box-builds`
 //! (built by `build-box.yml`, kept fresh by `refresh-box.yml`). This command
 //! picks the one that matches the R and the platform on this machine, checks
 //! it against its published SHA-256, and puts it into the R library. It reuses

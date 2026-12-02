@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Replaces the {box} archives on a release with the ones in a folder.
 #
-# Only files named box_* and box-source.txt are ever touched, so the release's
-# own binaries and installers stay as they are. The new archives go up first,
+# The release is created when it does not exist yet. Only files named box_* and
+# box-source.txt are ever touched. The new archives go up first,
 # then the old ones that are not in the new set are removed, and
 # box-source.txt goes up last. A run that stops half way therefore never looks
 # up to date, and the next run starts over.
@@ -27,6 +27,13 @@ shopt -s nullglob
 archives=("$dir"/box_*)
 [ ${#archives[@]} -gt 0 ] || fail "no box_* archives in '$dir', refusing to publish nothing"
 [ -f "$dir/box-source.txt" ] || fail "no box-source.txt in '$dir'"
+
+if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+    echo "Creating the $tag release"
+    gh release create "$tag" --repo "$GITHUB_REPOSITORY" --prerelease --latest=false \
+        --title "{box} builds for ${tag%-box-builds}" \
+        --notes "Pre-built binaries of the patched {box}. Run \`baler box install\` to get the one that matches your R version and platform. These files are replaced whenever they are rebuilt."
+fi
 
 echo "Uploading ${#archives[@]} archives to $tag"
 gh release upload "$tag" "${archives[@]}" --repo "$GITHUB_REPOSITORY" --clobber
