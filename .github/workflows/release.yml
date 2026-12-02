@@ -41,8 +41,23 @@ jobs:
               exit 1
           fi
           anchor=$(printf '%s' "${GITHUB_REF_NAME}" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9_-')
+          # The part of the changelog under this tag's heading, up to the next
+          # heading. A "# " line inside a code block is not a heading.
+          awk -v heading="# ${GITHUB_REF_NAME}" '
+              /^```/ { fenced = !fenced }
+              !fenced && $0 == heading { inside = 1; next }
+              !fenced && /^# / { inside = 0 }
+              inside
+          ' changelog.tmp | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' > release-changes.md
+          if ! grep -q '[^[:space:]]' release-changes.md; then
+              echo "CHANGELOG.md has nothing under '# ${GITHUB_REF_NAME}', add the release notes before tagging"
+              exit 1
+          fi
+          release_date=$(date -u +%Y-%m-%d)
           cat > release-body.md <<'EOF'
-          See what changed in this release in the [changelog](https://github.com/__REPO__/blob/__TAG__/CHANGELOG.md#__ANCHOR__).
+          Released on __DATE__. The whole history is in the [changelog](https://github.com/__REPO__/blob/__TAG__/CHANGELOG.md#__ANCHOR__).
+
+          __CHANGES__
 
           ## Installation
 
@@ -86,7 +101,9 @@ jobs:
           ```
           EOF
           sed -i -e "s|__DL__|https://github.com/__REPO__/releases/download/__TAG__|g" release-body.md
-          sed -i -e "s|__REPO__|${GITHUB_REPOSITORY}|g" -e "s|__TAG__|${GITHUB_REF_NAME}|g" -e "s|__ANCHOR__|${anchor}|g" release-body.md
+          sed -i -e "s|__REPO__|${GITHUB_REPOSITORY}|g" -e "s|__TAG__|${GITHUB_REF_NAME}|g" -e "s|__ANCHOR__|${anchor}|g" -e "s|__DATE__|${release_date}|g" release-body.md
+          # Last, so nothing in the changelog text is touched by the edits above.
+          sed -i -e '/^__CHANGES__$/{r release-changes.md' -e 'd}' release-body.md
 
       - name: "Publish release"
         uses: softprops/action-gh-release@v2
