@@ -2,6 +2,8 @@
 
 # Development version
 
+# v0.3.0
+
 ## What's new
 
 -  `baler config` lets you reads and changes the settings of your machine through a configuration, and kept in `~/.baler/config.toml`. More details: 
