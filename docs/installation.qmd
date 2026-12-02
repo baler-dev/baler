@@ -62,11 +62,11 @@ With R installed, one command does the whole job:
 baler box install
 ```
 
-It picks the file made for your R version and platform from the `box-builds` release, checks it against its published SHA-256, and installs it into your R library. That is the first of `BALER_R_LIB`, `R_LIBS_USER` and R's own first library path, the same one `baler install --install-deps` uses. No compiler is needed, and `R CMD INSTALL` is not run.
+It picks the file made for your R version and platform from the release of your `{baler}` version, checks it against its published SHA-256, and installs it into your R library. That is the first of `BALER_R_LIB`, `R_LIBS_USER` and R's own first library path, the same one `baler install --install-deps` uses. No compiler is needed, and `R CMD INSTALL` is not run.
 
 -   A `{box}` that is already the baler build and already current is left alone, and `--force` installs it again.
 -   An upstream `{box}` in that library is not replaced unless you pass `--force`, because installing the fork replaces it. To keep both, point `BALER_R_LIB` at another library.
--   Earlier tags, say `--tag v0.2.1`, takes `{box}` from that release instead. Only the `{box}` builds for the latest `{baler}` version are refreshed on a schedule, and releases after v0.2.1 carry no `{box}` files.
+-   `--tag <tag>` takes `{box}` from another release instead. It has to carry a `box-binaries.tar.gz`, which releases from v0.3.0 do.
 -   If the release has no build for your R version, the error lists the R versions it does have and prints the command to build the fork from source. It never starts a compile on its own.
 -   On Windows, close R sessions that have `{box}` loaded first, since Windows does not let a loaded library be replaced.
 -   Requests to GitHub send `GITHUB_TOKEN` (or `GH_TOKEN`) when one is set, which helps on CI where anonymous requests are rate limited.
@@ -92,7 +92,7 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/bal
 
 ### Pre-built, by hand
 
-`baler box install` uses the files below. To do the same steps yourself, or when `baler` is not installed on that machine, take them from the `box-builds` release directly. It has the fork already built, for the current and the previous R version, and older ones when they build. If there is no file for you, [build it yourself](#building-it-yourself). Pick the file for your platform:
+`baler box install` uses the files below. To do the same steps yourself, or when `baler` is not installed on that machine, take them from the release of your `{baler}` version directly. Its `box-binaries.tar.gz` has the fork already built, for the current and the previous R version, and older ones when they build. If there is no file for you, [build it yourself](#building-it-yourself). Pick the file for your platform:
 
 | Platform | The file name ends with |
 |---|---|
@@ -104,11 +104,11 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/bal
 
 The full name is `box_<version>_R<major.minor>_<platform>`, for example `box_1.2.3.261119_R4.5_linux-x86_64.tar.gz`. It has to match your R version, so check your R version by running `R.version$version.string` in R or run `R --version` and look at the first two numbers (4.5.2 means `R4.5`).
 
-1.  Download the file and its `.sha256` from the [`box-builds` release](https://github.com/baler-dev/baler/releases/tag/box-builds).
+1.  Download `box-binaries.tar.gz` and `box-sha256sums.txt` from the [release](https://github.com/baler-dev/baler/releases) of your `{baler}` version.
 
-2.  Check the download. On Linux run `sha256sum -c <file>.sha256`, on macOS `shasum -a 256 -c <file>.sha256`, and on Windows compare the output of `Get-FileHash <file>` with the `.sha256` file.
+2.  Check the download. On Linux run `sha256sum -c box-sha256sums.txt`, on macOS `shasum -a 256 -c box-sha256sums.txt`, and on Windows compare the output of `Get-FileHash box-binaries.tar.gz` with `box-sha256sums.txt`.
 
-3.  Rename it to `box_<version>.<extension>`, such as `box_1.2.3.261119.tar.gz`. R reads the package name and version from the file name, and a longer name makes the install fail on some platforms.
+3.  Unpack the bundle with `tar -xzf box-binaries.tar.gz`, then rename the file for your platform and R version to `box_<version>.<extension>`, such as `box_1.2.3.261119.tar.gz`. R reads the package name and version from the file name, and a longer name makes the install fail on some platforms.
 
 4.  Install it:
 
@@ -116,7 +116,7 @@ The full name is `box_<version>_R<major.minor>_<platform>`, for example `box_1.2
     R CMD INSTALL box_1.2.3.261119.tar.gz
     ```
 
-The `{box}` builds for the latest `{baler}` version are rebuilt when the fork changes (it is checked every 6 hours). Builds for older versions keep the files they have.
+The `{box}` builds of the latest `{baler}` release are rebuilt when the fork changes (it is checked every 6 hours). Builds on older releases keep the files they have. To add the builds for a newer R version to one of them, run the `Refresh box` workflow from the Actions tab with that release's tag and `force` ticked.
 
 ### Building it yourself
 
