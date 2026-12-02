@@ -121,7 +121,7 @@ impl Fixture {
     }
 }
 
-/// Serves `fixture` as this version's {box} builds release of baler-dev/baler and returns the
+/// Serves `fixture` as the `box-builds` release of baler-dev/baler and returns the
 /// base URL. The thread ends with the test process.
 fn serve(fixture: Fixture) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -141,12 +141,7 @@ fn serve(fixture: Fixture) -> String {
     }
     let release = serde_json::json!({ "tag_name": "v9.9.9", "assets": listed });
     routes.insert(
-        concat!(
-            "/repos/baler-dev/baler/releases/tags/v",
-            env!("CARGO_PKG_VERSION"),
-            "-box-builds"
-        )
-        .to_owned(),
+        "/repos/baler-dev/baler/releases/tags/box-builds".to_owned(),
         release.to_string().into_bytes(),
     );
 

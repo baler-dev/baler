@@ -13,8 +13,8 @@ use sha2::{Digest, Sha256};
 
 const DEFAULT_API: &str = "https://api.github.com";
 const REPO: &str = "baler-dev/baler";
-/// The release that holds only the {box} builds for this version of baler.
-const BOX_TAG: &str = concat!("v", env!("CARGO_PKG_VERSION"), "-box-builds");
+/// The one release that holds the {box} builds, apart from baler's releases.
+const BOX_TAG: &str = "box-builds";
 
 /// Points the release lookup at another API root, such as a mirror or a test
 /// server. The GitHub token is only ever sent to `api.github.com`, so this
@@ -138,7 +138,7 @@ fn send(url: &str, accept: Option<&str>) -> Result<reqwest::blocking::Response> 
     }
 }
 
-/// This version's {box} builds release, or the one tagged `tag`.
+/// The {box} builds release, or the one tagged `tag`.
 pub fn fetch_release(tag: Option<&str>) -> Result<Release> {
     let root = api_root();
     let tag = tag.unwrap_or(BOX_TAG);
