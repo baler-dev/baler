@@ -18,7 +18,7 @@
 
 ## Changes
 
--  The pre-built `{box}` files moved to their own release for each version, named `v<version>-box-builds`, and `baler box install` reads from the one that matches its version. With v0.2.1, `baler box install --tag v0.2.1-box-builds` gets the builds from that release, once it exists.
+-  The pre-built `{box}` files are attached to each `{baler}` release as a single bundle, `box-binaries.tar.gz`, instead of a file for each R version and platform, and `baler box install` reads from the release that matches its version. `baler box install --tag <tag>` takes them from another release.
 
 # v0.2.1
 
