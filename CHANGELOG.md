@@ -12,6 +12,8 @@
     
         -  The extra `--no-env` skips that.
 
+-  Shortening `--install-deps` to `-i` as in `baler install -i`, instead of `baler install --install-deps`.
+
 # v0.2.1
 
 ## What's new

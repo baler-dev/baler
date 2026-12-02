@@ -126,6 +126,7 @@ enum Commands {
         source: Option<String>,
 
         #[arg(
+            short = 'i',
             long,
             overrides_with = "no_install_deps",
             help = "Automatically install R package dependencies from CRAN. Off by default, see `baler config install-deps`"

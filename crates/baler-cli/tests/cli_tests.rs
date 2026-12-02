@@ -656,6 +656,20 @@ fn install_extras_without_install_deps_is_rejected() {
 }
 
 #[test]
+fn install_accepts_i_as_the_short_form_of_install_deps() {
+    // With -i, --extras is not refused for needing --install-deps. The
+    // command then fails on the missing path instead.
+    let assert = baler_cmd()
+        .args(["install", "--path", "does-not-exist", "--extras", "-i"])
+        .assert()
+        .failure();
+
+    let stderr = stderr_of(&assert);
+    assert!(!stderr.contains("unexpected argument"), "stderr was:\n{stderr}");
+    assert!(!stderr.contains("--extras needs --install-deps"), "stderr was:\n{stderr}");
+}
+
+#[test]
 fn install_help_lists_extras() {
     let assert = baler_cmd().args(["install", "--help"]).assert().success();
     let stdout = String::from_utf8(assert.get_output().stdout.clone()).unwrap();
