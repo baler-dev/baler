@@ -66,7 +66,7 @@ fn current_os() -> &'static str {
 
 /// The bundle this machine downloads from the release.
 fn bundle_name() -> String {
-    format!("box-{}-x86_64.tar.gz", current_os())
+    "box-binaries.tar.gz".to_owned()
 }
 
 fn asset_name(r_minor: &str) -> String {
@@ -142,8 +142,8 @@ impl Fixture {
     }
 }
 
-/// Serves `fixture` as the `box-builds` release of baler-dev/baler and returns the
-/// base URL. The thread ends with the test process.
+/// Serves `fixture` as the release of this baler version in baler-dev/baler and
+/// returns the base URL. The thread ends with the test process.
 fn serve(fixture: Fixture) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
@@ -162,7 +162,7 @@ fn serve(fixture: Fixture) -> String {
     }
     let release = serde_json::json!({ "tag_name": "v9.9.9", "assets": listed });
     routes.insert(
-        "/repos/baler-dev/baler/releases/tags/box-builds".to_owned(),
+        format!("/repos/baler-dev/baler/releases/tags/v{}", env!("CARGO_PKG_VERSION")),
         release.to_string().into_bytes(),
     );
 
@@ -390,14 +390,14 @@ fn the_archive_for_this_r_is_taken_out_of_a_bundle_with_several() {
 }
 
 #[test]
-fn a_release_with_no_bundle_for_this_platform_is_refused() {
-    let lib = Scratch::new("other-platform");
+fn a_release_without_the_bundle_is_refused() {
+    let lib = Scratch::new("no-bundle");
     let mut fixture = Fixture::good();
     fixture.assets[0].0 = "box-plan9-x86_64.tar.gz".to_owned();
     let api = serve(fixture);
 
     let run = baler(lib.path(), &api).args(["box", "install"]).assert().failure();
-    assert!(stderr_of(&run).contains("no {box} build for"));
+    assert!(stderr_of(&run).contains("published without {box}"));
     assert!(!lib.path().join("box").exists());
 }
 

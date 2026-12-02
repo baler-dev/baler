@@ -15,8 +15,11 @@ use tar::Archive;
 
 const DEFAULT_API: &str = "https://api.github.com";
 const REPO: &str = "baler-dev/baler";
-/// The one release that holds the {box} builds, apart from baler's releases.
-const BOX_TAG: &str = "box-builds";
+/// The {box} builds are attached to baler's own release, so without a tag the
+/// release of this version is used.
+fn default_tag() -> String {
+    format!("v{}", env!("CARGO_PKG_VERSION"))
+}
 
 /// Points the release lookup at another API root, such as a mirror or a test
 /// server. The GitHub token is only ever sent to `api.github.com`, so this
@@ -39,15 +42,11 @@ impl Release {
     pub fn find(&self, name: &str) -> Option<&ReleaseAsset> {
         self.assets.iter().find(|asset| asset.name == name)
     }
-
-    pub fn asset_names(&self) -> Vec<String> {
-        self.assets.iter().map(|asset| asset.name.clone()).collect()
-    }
 }
 
-/// An error that a second attempt can fix. A {box} builds release can have its
-/// archives replaced by any refresh (new ones go up first, then the old ones
-/// are removed), so a download that starts just before that can find its file
+/// An error that a second attempt can fix. The {box} files on a release can be
+/// replaced by a refresh (the bundle and its checksum go up first, the source
+/// file last), so a download that starts just before that can find its file
 /// gone, or fetch an archive and a checksum from two different generations.
 #[derive(Debug)]
 pub struct Retryable(pub String);
@@ -140,10 +139,11 @@ fn send(url: &str, accept: Option<&str>) -> Result<reqwest::blocking::Response> 
     }
 }
 
-/// The {box} builds release, or the one tagged `tag`.
+/// The release tagged `tag`, or the one for this version of baler.
 pub fn fetch_release(tag: Option<&str>) -> Result<Release> {
     let root = api_root();
-    let tag = tag.unwrap_or(BOX_TAG);
+    let default = default_tag();
+    let tag = tag.unwrap_or(&default);
     let url = format!("{root}/repos/{REPO}/releases/tags/{tag}");
     let response = match send(&url, Some("application/vnd.github+json")) {
         Ok(response) => response,

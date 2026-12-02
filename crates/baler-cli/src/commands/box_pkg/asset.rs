@@ -3,9 +3,8 @@
 //! This is plain string work on purpose, so every platform and R version can
 //! be tested without a network or an R installation.
 //!
-//! A release holds one bundle for each platform, named
-//! `box-<os>-<arch>.tar.gz`, such as `box-linux-x86_64.tar.gz`. Inside a
-//! bundle is one package archive for each R version, named
+//! A release holds one bundle, `box-binaries.tar.gz`. Inside it is one package
+//! archive for each platform and R version, named
 //! `box_<version>_R<major.minor>_<os>-<arch>.<ext>`, for example
 //! `box_1.2.3.261119_R4.5_linux-x86_64.tar.gz`. The version is not known ahead
 //! of time, so the match on those names is on everything after it.
@@ -17,10 +16,12 @@ use baler_core::paths::{RPlatform, RPlatformOs};
 
 const EXTENSIONS: [&str; 3] = ["tar.gz", "tgz", "zip"];
 
-/// The file on a release that lists the SHA-256 of every bundle, in the format
+/// The bundle on a release that holds every {box} build.
+pub const BUNDLE: &str = "box-binaries.tar.gz";
+/// The file on a release that lists the SHA-256 of the bundle, in the format
 /// `sha256sum` writes.
 pub const CHECKSUMS: &str = "box-sha256sums.txt";
-/// The file on a release that says which {box} commit the bundles hold.
+/// The file on a release that says which {box} commit the bundle holds.
 pub const SOURCE: &str = "box-source.txt";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,11 +55,6 @@ impl Target {
 
     pub fn label(&self) -> String {
         format!("R {} on {}-{}", self.r_minor, self.os, self.arch)
-    }
-
-    /// The bundle on the release that holds the builds for this platform.
-    pub fn bundle_name(&self) -> String {
-        format!("box-{}-{}.tar.gz", self.os, self.arch)
     }
 
     fn needle(&self) -> String {
@@ -97,7 +93,7 @@ pub fn pick_asset<'a>(names: &'a [String], target: &Target) -> Option<&'a str> {
         .max()
 }
 
-/// Every R minor version the names inside a bundle have a build for on this OS
+/// Every R minor version the names inside the bundle have a build for on this OS
 /// and CPU, used to tell the user what they could do when their own R has none.
 pub fn available_r_minors(names: &[String], os: &str, arch: &str) -> Vec<String> {
     let platform = format!("{os}-{arch}.");
@@ -116,13 +112,6 @@ pub fn available_r_minors(names: &[String], os: &str, arch: &str) -> Vec<String>
     minors.into_iter().collect()
 }
 
-/// Whether the release has any {box} bundle at all, for any platform.
-pub fn has_any_bundle(names: &[String]) -> bool {
-    names
-        .iter()
-        .any(|name| name.starts_with("box-") && name.ends_with(".tar.gz"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,7 +120,7 @@ mod tests {
         list.iter().map(|s| s.to_string()).collect()
     }
 
-    /// The names inside the bundles of a release.
+    /// The names inside the bundle of a release.
     fn release() -> Vec<String> {
         names(&[
             "box_1.2.3.261119_R4.5_linux-x86_64.tar.gz",
@@ -168,13 +157,6 @@ mod tests {
     }
 
     #[test]
-    fn names_the_bundle_for_a_platform() {
-        assert_eq!(Target::new("linux", "x86_64", "4.5").bundle_name(), "box-linux-x86_64.tar.gz");
-        assert_eq!(Target::new("macos", "arm64", "4.5").bundle_name(), "box-macos-aarch64.tar.gz");
-        assert_eq!(Target::new("windows", "amd64", "4.5").bundle_name(), "box-windows-x86_64.tar.gz");
-    }
-
-    #[test]
     fn an_r_minor_is_matched_whole() {
         let release = names(&["box_1.2.3_R4.50_linux-x86_64.tar.gz"]);
         let target = Target::new("linux", "x86_64", "4.5");
@@ -202,13 +184,6 @@ mod tests {
         assert_eq!(available_r_minors(&release(), "linux", "x86_64"), vec!["4.5", "4.6"]);
         assert_eq!(available_r_minors(&release(), "windows", "x86_64"), vec!["4.5"]);
         assert!(available_r_minors(&release(), "windows", "aarch64").is_empty());
-    }
-
-    #[test]
-    fn knows_a_release_published_without_box() {
-        let with_bundle = names(&["box-linux-x86_64.tar.gz", "box-sha256sums.txt", "box-source.txt"]);
-        assert!(has_any_bundle(&with_bundle));
-        assert!(!has_any_bundle(&names(&["baler-installer.sh", "box-source.txt"])));
     }
 
     #[test]
