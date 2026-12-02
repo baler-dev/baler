@@ -64,6 +64,11 @@ fn current_os() -> &'static str {
     if cfg!(target_os = "macos") { "macos" } else { "linux" }
 }
 
+/// The bundle this machine downloads from the release.
+fn bundle_name() -> String {
+    format!("box-{}-x86_64.tar.gz", current_os())
+}
+
 fn asset_name(r_minor: &str) -> String {
     let ext = if cfg!(target_os = "macos") { "tgz" } else { "tar.gz" };
     format!("box_1.2.3.261119_R{r_minor}_{}-x86_64.{ext}", current_os())
@@ -86,6 +91,16 @@ fn build_archive(description: &str) -> Vec<u8> {
     builder.into_inner().unwrap().finish().unwrap()
 }
 
+/// A bundle: a tarball of package archives, one for each R version.
+fn build_bundle(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    let encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    let mut builder = tar::Builder::new(encoder);
+    for (name, data) in entries {
+        add_file(&mut builder, name, data);
+    }
+    builder.into_inner().unwrap().finish().unwrap()
+}
+
 fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -103,13 +118,19 @@ impl Fixture {
     }
 
     fn with_build(name: &str, archive: &[u8], checksum: Option<String>, sha: &str) -> Self {
-        let checksum = checksum.unwrap_or_else(|| sha256_hex(archive));
+        Self::with_bundle(&[(name, archive)], checksum, sha)
+    }
+
+    /// A release whose bundle for this machine holds `entries`.
+    fn with_bundle(entries: &[(&str, &[u8])], checksum: Option<String>, sha: &str) -> Self {
+        let bundle = build_bundle(entries);
+        let checksum = checksum.unwrap_or_else(|| sha256_hex(&bundle));
         Self {
             assets: vec![
-                (name.to_owned(), archive.to_vec()),
+                (bundle_name(), bundle),
                 (
-                    format!("{name}.sha256"),
-                    format!("{checksum}  {name}\n").into_bytes(),
+                    "box-sha256sums.txt".to_owned(),
+                    format!("{checksum}  {}\n", bundle_name()).into_bytes(),
                 ),
                 (
                     "box-source.txt".to_owned(),
@@ -313,7 +334,7 @@ fn a_bad_checksum_installs_nothing() {
 fn a_missing_checksum_file_installs_nothing() {
     let lib = Scratch::new("no-checksum");
     let mut fixture = Fixture::good();
-    fixture.assets.retain(|(name, _)| !name.ends_with(".sha256"));
+    fixture.assets.retain(|(name, _)| name != "box-sha256sums.txt");
     let api = serve(fixture);
 
     let run = baler(lib.path(), &api).args(["box", "install"]).assert().failure();
@@ -348,6 +369,47 @@ fn a_missing_build_for_this_r_names_the_ones_that_exist() {
     assert!(text.contains("no {box} build for R 4.5"));
     assert!(text.contains("R 4.6"));
     assert!(text.contains("pak::pak"));
+    assert!(!lib.path().join("box").exists());
+}
+
+#[test]
+fn the_archive_for_this_r_is_taken_out_of_a_bundle_with_several() {
+    let lib = Scratch::new("several-r");
+    let wanted = build_archive(FORK_DESCRIPTION);
+    let other = build_archive("Package: box\nVersion: 9.9.9\nConfig/baler/support: true\n");
+    let (name_45, name_46) = (asset_name("4.5"), asset_name("4.6"));
+    let api = serve(Fixture::with_bundle(
+        &[(name_46.as_str(), other.as_slice()), (name_45.as_str(), wanted.as_slice())],
+        None,
+        SHA,
+    ));
+
+    baler(lib.path(), &api).args(["box", "install"]).assert().success();
+    let description = std::fs::read_to_string(lib.path().join("box").join("DESCRIPTION")).unwrap();
+    assert!(description.contains("1.2.3.261119"), "R 4.5 was asked for: {description}");
+}
+
+#[test]
+fn a_release_with_no_bundle_for_this_platform_is_refused() {
+    let lib = Scratch::new("other-platform");
+    let mut fixture = Fixture::good();
+    fixture.assets[0].0 = "box-plan9-x86_64.tar.gz".to_owned();
+    let api = serve(fixture);
+
+    let run = baler(lib.path(), &api).args(["box", "install"]).assert().failure();
+    assert!(stderr_of(&run).contains("no {box} build for"));
+    assert!(!lib.path().join("box").exists());
+}
+
+#[test]
+fn a_checksum_file_without_the_bundle_cannot_verify_it() {
+    let lib = Scratch::new("no-entry");
+    let mut fixture = Fixture::good();
+    fixture.assets[1].1 = format!("{}  box-plan9-x86_64.tar.gz\n", "a".repeat(64)).into_bytes();
+    let api = serve(fixture);
+
+    let run = baler(lib.path(), &api).args(["box", "install"]).assert().failure();
+    assert!(stderr_of(&run).contains("cannot be verified"));
     assert!(!lib.path().join("box").exists());
 }
 

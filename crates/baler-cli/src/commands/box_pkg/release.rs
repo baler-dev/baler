@@ -3,13 +3,15 @@
 
 use std::fmt;
 use std::fs::File;
-use std::path::Path;
+use std::path::{Component, Path};
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 use baler_core::cran::client::git::token_for;
+use flate2::read::GzDecoder;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
+use tar::Archive;
 
 const DEFAULT_API: &str = "https://api.github.com";
 const REPO: &str = "baler-dev/baler";
@@ -181,18 +183,77 @@ pub fn download_file(url: &str, dest: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The hash in a `.sha256` file, which holds the hash and then the file name,
-/// the format `sha256sum` writes.
-pub fn parse_checksum(text: &str) -> Result<String> {
-    let hash = text
-        .split_whitespace()
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    if hash.len() != 64 || !hash.chars().all(|c| c.is_ascii_hexdigit()) {
-        bail!("The checksum file is not valid, so the download cannot be verified.");
+/// The hash of `name` in a checksum file, whose lines hold a hash and then a
+/// file name, the format `sha256sum` writes.
+pub fn checksum_for(text: &str, name: &str) -> Result<String> {
+    for line in text.lines() {
+        let mut parts = line.split_whitespace();
+        let (Some(hash), Some(file)) = (parts.next(), parts.next()) else {
+            continue;
+        };
+        if file.trim_start_matches('*') != name {
+            continue;
+        }
+        let hash = hash.to_ascii_lowercase();
+        if hash.len() != 64 || !hash.chars().all(|c| c.is_ascii_hexdigit()) {
+            bail!("The checksum for {name} is not valid, so the download cannot be verified.");
+        }
+        return Ok(hash);
     }
-    Ok(hash)
+    bail!("The checksum file has no entry for {name}, so the download cannot be verified.")
+}
+
+/// A name inside a bundle is a plain file name. Anything with a directory or
+/// `..` in it is never read, so a bundle cannot reach outside the folder it
+/// is unpacked into.
+fn plain_file_name(path: &Path) -> Option<String> {
+    let mut parts = path.components();
+    match (parts.next(), parts.next()) {
+        (Some(Component::Normal(name)), None) => name.to_str().map(str::to_owned),
+        _ => None,
+    }
+}
+
+/// The names of the files inside a bundle.
+pub fn bundle_entries(bundle: &Path) -> Result<Vec<String>> {
+    let file = File::open(bundle).with_context(|| format!("Failed to open {}", bundle.display()))?;
+    let mut archive = Archive::new(GzDecoder::new(file));
+    let mut names = Vec::new();
+    for entry in archive.entries().context("The bundle is not a readable archive")? {
+        let entry = entry.context("Failed to read the bundle")?;
+        if !entry.header().entry_type().is_file() {
+            continue;
+        }
+        let path = entry.path().context("The bundle has an entry with an invalid name")?;
+        if let Some(name) = plain_file_name(&path) {
+            names.push(name);
+        }
+    }
+    Ok(names)
+}
+
+/// Writes the file called `name` inside a bundle to `dest`. Only that file is
+/// unpacked, and only to the path given.
+pub fn extract_entry(bundle: &Path, name: &str, dest: &Path) -> Result<()> {
+    let file = File::open(bundle).with_context(|| format!("Failed to open {}", bundle.display()))?;
+    let mut archive = Archive::new(GzDecoder::new(file));
+    for entry in archive.entries().context("The bundle is not a readable archive")? {
+        let mut entry = entry.context("Failed to read the bundle")?;
+        if !entry.header().entry_type().is_file() {
+            continue;
+        }
+        let path = entry.path().context("The bundle has an entry with an invalid name")?;
+        if plain_file_name(&path).as_deref() != Some(name) {
+            continue;
+        }
+        drop(path);
+        let mut out = File::create(dest)
+            .with_context(|| format!("Failed to create {}", dest.display()))?;
+        std::io::copy(&mut entry, &mut out)
+            .with_context(|| format!("Failed to unpack {name}"))?;
+        return Ok(());
+    }
+    bail!("{name} is not in the bundle")
 }
 
 pub fn sha256_of(path: &Path) -> Result<String> {
@@ -236,18 +297,43 @@ mod tests {
     }
 
     #[test]
-    fn reads_a_sha256sum_file() {
-        let hash = "A".repeat(64);
-        let line = format!("{hash}  box_1.2.3_R4.5_linux-x86_64.tar.gz\n");
-        assert_eq!(parse_checksum(&line).unwrap(), "a".repeat(64));
+    fn finds_a_file_in_a_sha256sum_file() {
+        let text = format!(
+            "{}  box-linux-x86_64.tar.gz\n{}  box-macos-aarch64.tar.gz\n",
+            "a".repeat(64),
+            "B".repeat(64)
+        );
+        assert_eq!(checksum_for(&text, "box-linux-x86_64.tar.gz").unwrap(), "a".repeat(64));
+        assert_eq!(checksum_for(&text, "box-macos-aarch64.tar.gz").unwrap(), "b".repeat(64));
     }
 
     #[test]
-    fn rejects_a_malformed_checksum_file() {
-        assert!(parse_checksum("").is_err());
-        assert!(parse_checksum("not-a-hash file").is_err());
-        assert!(parse_checksum(&"a".repeat(63)).is_err());
-        assert!(parse_checksum(&"g".repeat(64)).is_err());
+    fn accepts_the_binary_marker_in_a_checksum_line() {
+        let text = format!("{} *box-windows-x86_64.tar.gz\n", "c".repeat(64));
+        assert_eq!(checksum_for(&text, "box-windows-x86_64.tar.gz").unwrap(), "c".repeat(64));
+    }
+
+    #[test]
+    fn a_file_without_an_entry_cannot_be_verified() {
+        let text = format!("{}  box-linux-x86_64.tar.gz\n", "a".repeat(64));
+        assert!(checksum_for(&text, "box-macos-aarch64.tar.gz").is_err());
+        assert!(checksum_for("", "box-linux-x86_64.tar.gz").is_err());
+    }
+
+    #[test]
+    fn rejects_a_malformed_checksum() {
+        for bad in ["not-a-hash", &"a".repeat(63), &"g".repeat(64)] {
+            let text = format!("{bad}  box-linux-x86_64.tar.gz\n");
+            assert!(checksum_for(&text, "box-linux-x86_64.tar.gz").is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_plain_file_names_count() {
+        assert_eq!(plain_file_name(Path::new("box_1_R4.5_linux-x86_64.tar.gz")).as_deref(), Some("box_1_R4.5_linux-x86_64.tar.gz"));
+        for bad in ["dir/file", "../file", "/file", "./a/b", ""] {
+            assert_eq!(plain_file_name(Path::new(bad)), None, "{bad}");
+        }
     }
 
     #[test]

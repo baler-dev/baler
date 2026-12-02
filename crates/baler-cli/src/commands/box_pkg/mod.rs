@@ -2,9 +2,10 @@
 //! are loaded with.
 //!
 //! The pre-built {box} archives live on their own GitHub release, `box-builds`
-//! (built by `build-box.yml`, kept fresh by `refresh-box.yml`). This command
-//! picks the one that matches the R and the platform on this machine, checks
-//! it against its published SHA-256, and puts it into the R library. It reuses
+//! (built by `build-box.yml`, kept fresh by `refresh-box.yml`), as one bundle
+//! for each platform. This command downloads the bundle for this machine,
+//! checks it against its published SHA-256, takes out the archive that matches
+//! the R on this machine, and puts that into the R library. It reuses
 //! `baler-core`'s binary installer, so R itself is only asked for its version
 //! and its library path, and `R CMD INSTALL` is never run.
 
@@ -195,8 +196,9 @@ fn install_failure_note(lib: &Path) -> String {
     }
 }
 
-/// Everything up to a verified archive on disk: the release, the matching
-/// asset, its source file and its checksum. Nothing in the library is touched.
+/// Everything up to a verified archive on disk: the release, the bundle for
+/// this platform, its checksum and the archive for this R inside it. Nothing
+/// in the library is touched.
 fn acquire(
     target: &Target,
     tag: Option<&str>,
@@ -206,27 +208,22 @@ fn acquire(
     let found = release::fetch_release(tag)?;
     let names = found.asset_names();
 
-    let Some(asset_name) = asset::pick_asset(&names, target) else {
-        bail!("{}", no_build_message(&found.tag_name, &names, target));
+    let bundle_name = target.bundle_name();
+    let Some(bundle_asset) = found.find(&bundle_name) else {
+        bail!("{}", no_bundle_message(&found.tag_name, &names, target));
     };
-    let ext = asset::archive_extension(asset_name)
-        .context("pick_asset only returns names that have an archive extension")?;
-
-    let archive_asset = found
-        .find(asset_name)
-        .with_context(|| format!("{asset_name} is not in release {}", found.tag_name))?;
-    let checksum_name = format!("{asset_name}.sha256");
-    let checksum_asset = found.find(&checksum_name).with_context(|| {
+    let checksums_asset = found.find(asset::CHECKSUMS).with_context(|| {
         format!(
-            "Release {} has no {checksum_name}, so the download cannot be verified. \
-             Nothing was installed.",
-            found.tag_name
+            "Release {} has no {}, so the download cannot be verified. Nothing was installed.",
+            found.tag_name,
+            asset::CHECKSUMS
         )
     })?;
-    let source_asset = found.find("box-source.txt").with_context(|| {
+    let source_asset = found.find(asset::SOURCE).with_context(|| {
         format!(
-            "Release {} has no box-source.txt, so it was published without {{box}}.",
-            found.tag_name
+            "Release {} has no {}, so it was published without {{box}}.",
+            found.tag_name,
+            asset::SOURCE
         )
     })?;
 
@@ -237,12 +234,22 @@ fn acquire(
     }
 
     let dir = TempDir::new().context("Failed to create a temp directory")?;
+    let bundle = dir.path().join("bundle.tar.gz");
+    release::download_file(&bundle_asset.browser_download_url, &bundle)?;
+    let checksums_text = release::download_text(&checksums_asset.browser_download_url)?;
+    let expected = release::checksum_for(&checksums_text, &bundle_name)?;
+    release::verify_sha256(&bundle, &expected, &bundle_name)?;
+
+    // The bundle is verified, so what is inside it can be trusted.
+    let inside = release::bundle_entries(&bundle)?;
+    let Some(asset_name) = asset::pick_asset(&inside, target) else {
+        bail!("{}", no_r_message(&found.tag_name, &inside, target));
+    };
+    let ext = asset::archive_extension(asset_name)
+        .context("pick_asset only returns names that have an archive extension")?;
     // R reads the archive type from the file's ending, so the ending stays.
     let archive = dir.path().join(format!("box.{ext}"));
-    release::download_file(&archive_asset.browser_download_url, &archive)?;
-    let checksum_text = release::download_text(&checksum_asset.browser_download_url)?;
-    let expected = release::parse_checksum(&checksum_text)?;
-    release::verify_sha256(&archive, &expected, asset_name)?;
+    release::extract_entry(&bundle, asset_name, &archive)?;
 
     Ok(Acquired::Ready(Ready {
         release_tag: found.tag_name,
@@ -253,28 +260,37 @@ fn acquire(
     }))
 }
 
-fn no_build_message(release_tag: &str, names: &[String], target: &Target) -> String {
-    let detail = if !asset::has_any_build(names) {
+fn no_bundle_message(release_tag: &str, names: &[String], target: &Target) -> String {
+    let detail = if !asset::has_any_bundle(names) {
         format!("Release {release_tag} was published without {{box}} (its build failed).")
     } else {
-        let minors = asset::available_r_minors(names, target.os, &target.arch);
-        if minors.is_empty() {
-            format!(
-                "Release {release_tag} has no {{box}} build for {}-{}.",
-                target.os, target.arch
-            )
-        } else {
-            let list = minors
-                .iter()
-                .map(|minor| format!("R {minor}"))
-                .collect::<Vec<_>>()
-                .join(", ");
-            format!(
-                "Release {release_tag} has no {{box}} build for R {} on {}-{}. It has builds \
-                 for {list}.",
-                target.r_minor, target.os, target.arch
-            )
-        }
+        format!(
+            "Release {release_tag} has no {{box}} build for {}-{}.",
+            target.os, target.arch
+        )
+    };
+    format!("{detail}\nBuild it from source instead (this needs a compiler):\n    {SOURCE_BUILD_HINT}")
+}
+
+/// `inside` is what the platform's bundle holds, one archive for each R.
+fn no_r_message(release_tag: &str, inside: &[String], target: &Target) -> String {
+    let minors = asset::available_r_minors(inside, target.os, &target.arch);
+    let detail = if minors.is_empty() {
+        format!(
+            "Release {release_tag} has no {{box}} build for {}-{}.",
+            target.os, target.arch
+        )
+    } else {
+        let list = minors
+            .iter()
+            .map(|minor| format!("R {minor}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!(
+            "Release {release_tag} has no {{box}} build for R {} on {}-{}. It has builds \
+             for {list}.",
+            target.r_minor, target.os, target.arch
+        )
     };
     format!("{detail}\nBuild it from source instead (this needs a compiler):\n    {SOURCE_BUILD_HINT}")
 }
@@ -322,12 +338,10 @@ mod tests {
 
     #[test]
     fn the_message_names_the_r_versions_that_exist() {
-        let names = vec![
-            "box-source.txt".to_owned(),
-            "box_1.2.3_R4.6_linux-x86_64.tar.gz".to_owned(),
-        ];
+        let inside = vec!["box_1.2.3_R4.6_linux-x86_64.tar.gz".to_owned()];
         let target = Target::new("linux", "x86_64", "4.5");
-        let message = no_build_message("v0.2.0", &names, &target);
+        let message = no_r_message("box-builds", &inside, &target);
+        assert!(message.contains("no {box} build for R 4.5"));
         assert!(message.contains("R 4.6"));
         assert!(message.contains("pak::pak"));
     }
@@ -336,7 +350,15 @@ mod tests {
     fn the_message_knows_a_release_without_box() {
         let names = vec!["baler-installer.sh".to_owned()];
         let target = Target::new("linux", "x86_64", "4.5");
-        let message = no_build_message("v0.1.0", &names, &target);
+        let message = no_bundle_message("v0.1.0", &names, &target);
         assert!(message.contains("published without {box}"));
+    }
+
+    #[test]
+    fn the_message_knows_a_platform_without_a_bundle() {
+        let names = vec!["box-macos-aarch64.tar.gz".to_owned()];
+        let target = Target::new("linux", "x86_64", "4.5");
+        let message = no_bundle_message("box-builds", &names, &target);
+        assert!(message.contains("no {box} build for linux-x86_64"));
     }
 }

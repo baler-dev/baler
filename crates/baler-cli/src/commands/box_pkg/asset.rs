@@ -3,9 +3,12 @@
 //! This is plain string work on purpose, so every platform and R version can
 //! be tested without a network or an R installation.
 //!
-//! Release assets are named `box_<version>_R<major.minor>_<os>-<arch>.<ext>`,
-//! for example `box_1.2.3.261119_R4.5_linux-x86_64.tar.gz`. The version is not
-//! known ahead of time, so the match is on everything after it.
+//! A release holds one bundle for each platform, named
+//! `box-<os>-<arch>.tar.gz`, such as `box-linux-x86_64.tar.gz`. Inside a
+//! bundle is one package archive for each R version, named
+//! `box_<version>_R<major.minor>_<os>-<arch>.<ext>`, for example
+//! `box_1.2.3.261119_R4.5_linux-x86_64.tar.gz`. The version is not known ahead
+//! of time, so the match on those names is on everything after it.
 
 use std::collections::BTreeSet;
 
@@ -13,6 +16,12 @@ use anyhow::{bail, Result};
 use baler_core::paths::{RPlatform, RPlatformOs};
 
 const EXTENSIONS: [&str; 3] = ["tar.gz", "tgz", "zip"];
+
+/// The file on a release that lists the SHA-256 of every bundle, in the format
+/// `sha256sum` writes.
+pub const CHECKSUMS: &str = "box-sha256sums.txt";
+/// The file on a release that says which {box} commit the bundles hold.
+pub const SOURCE: &str = "box-source.txt";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
@@ -47,6 +56,11 @@ impl Target {
         format!("R {} on {}-{}", self.r_minor, self.os, self.arch)
     }
 
+    /// The bundle on the release that holds the builds for this platform.
+    pub fn bundle_name(&self) -> String {
+        format!("box-{}-{}.tar.gz", self.os, self.arch)
+    }
+
     fn needle(&self) -> String {
         format!("_R{}_{}-{}.", self.r_minor, self.os, self.arch)
     }
@@ -62,8 +76,7 @@ fn normalize_arch(arch: &str) -> String {
     }
 }
 
-/// The archive format of a {box} asset, or `None` for anything else, such as
-/// the `.sha256` file that sits next to every archive.
+/// The archive format of a {box} package archive, or `None` for anything else.
 pub fn archive_extension(name: &str) -> Option<&'static str> {
     EXTENSIONS
         .iter()
@@ -71,7 +84,7 @@ pub fn archive_extension(name: &str) -> Option<&'static str> {
         .copied()
 }
 
-/// The asset built for `target`, if the release has one. Matching on
+/// The archive built for `target` among the names inside a bundle. Matching on
 /// `_R4.5_` (underscore included) keeps R 4.5 from matching R 4.50.
 pub fn pick_asset<'a>(names: &'a [String], target: &Target) -> Option<&'a str> {
     let needle = target.needle();
@@ -84,8 +97,8 @@ pub fn pick_asset<'a>(names: &'a [String], target: &Target) -> Option<&'a str> {
         .max()
 }
 
-/// Every R minor version the release has a build for on this OS and CPU,
-/// used to tell the user what they could do when their own R has none.
+/// Every R minor version the names inside a bundle have a build for on this OS
+/// and CPU, used to tell the user what they could do when their own R has none.
 pub fn available_r_minors(names: &[String], os: &str, arch: &str) -> Vec<String> {
     let platform = format!("{os}-{arch}.");
     let minors: BTreeSet<String> = names
@@ -103,11 +116,11 @@ pub fn available_r_minors(names: &[String], os: &str, arch: &str) -> Vec<String>
     minors.into_iter().collect()
 }
 
-/// Whether the release has any {box} archive at all, for any platform.
-pub fn has_any_build(names: &[String]) -> bool {
+/// Whether the release has any {box} bundle at all, for any platform.
+pub fn has_any_bundle(names: &[String]) -> bool {
     names
         .iter()
-        .any(|name| name.starts_with("box_") && archive_extension(name).is_some())
+        .any(|name| name.starts_with("box-") && name.ends_with(".tar.gz"))
 }
 
 #[cfg(test)]
@@ -118,14 +131,10 @@ mod tests {
         list.iter().map(|s| s.to_string()).collect()
     }
 
+    /// The names inside the bundles of a release.
     fn release() -> Vec<String> {
         names(&[
-            "baler-v0.2.0-x86_64-unknown-linux-gnu.tar.gz",
-            "baler-v0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256",
-            "baler-installer.sh",
-            "box-source.txt",
             "box_1.2.3.261119_R4.5_linux-x86_64.tar.gz",
-            "box_1.2.3.261119_R4.5_linux-x86_64.tar.gz.sha256",
             "box_1.2.3.261119_R4.6_linux-x86_64.tar.gz",
             "box_1.2.3.261119_R4.5_linux-aarch64.tar.gz",
             "box_1.2.3.261119_R4.5_macos-aarch64.tgz",
@@ -152,10 +161,17 @@ mod tests {
     }
 
     #[test]
-    fn never_picks_the_checksum_file() {
+    fn never_picks_a_file_that_is_not_an_archive() {
         let only_checksum = names(&["box_1.2.3_R4.5_linux-x86_64.tar.gz.sha256"]);
         let target = Target::new("linux", "x86_64", "4.5");
         assert_eq!(pick_asset(&only_checksum, &target), None);
+    }
+
+    #[test]
+    fn names_the_bundle_for_a_platform() {
+        assert_eq!(Target::new("linux", "x86_64", "4.5").bundle_name(), "box-linux-x86_64.tar.gz");
+        assert_eq!(Target::new("macos", "arm64", "4.5").bundle_name(), "box-macos-aarch64.tar.gz");
+        assert_eq!(Target::new("windows", "amd64", "4.5").bundle_name(), "box-windows-x86_64.tar.gz");
     }
 
     #[test]
@@ -190,8 +206,9 @@ mod tests {
 
     #[test]
     fn knows_a_release_published_without_box() {
-        assert!(has_any_build(&release()));
-        assert!(!has_any_build(&names(&["baler-installer.sh", "box-source.txt"])));
+        let with_bundle = names(&["box-linux-x86_64.tar.gz", "box-sha256sums.txt", "box-source.txt"]);
+        assert!(has_any_bundle(&with_bundle));
+        assert!(!has_any_bundle(&names(&["baler-installer.sh", "box-source.txt"])));
     }
 
     #[test]
