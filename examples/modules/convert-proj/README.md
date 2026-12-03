@@ -9,20 +9,33 @@ conversion units.
 
 See the [{baler} installation
 guide](https://baler-dev.github.io/baler/installation.html) for the
-installation details first. Then, for the meantime, install the patched
-forked `{box}` version:
-
-``` r
-# install.packages('pak')
-pak::pak("joshuamarie/box@feature/baler-module-support")
-```
-
-Then, install this package via following:
+installation details first. Install this package via following:
 
 ``` bash
+# No need to pass `-i` or `--install-deps` 
+# since it doesn't have any package dependencies
 baler install --git https://github.com/baler-dev/baler --module-dir examples/modules/convert-proj
 # baler install --git https://github.com/baler-dev/baler --branch main --module-dir examples/modules/convert-proj
 ```
+
+Then, as for the meantime, use `{box}` from its [forked
+version](https://github.com/joshuamarie/box/tree/feature/baler-support)
+by installing it through the following:
+
+1.  Using the compiled source from `{baler}` latest release:
+
+    ``` bash
+    baler box install
+    ```
+
+2.  Installing it and compiling it from scratch at the same time:
+
+<!-- -->
+
+    ``` r
+    # install.packages('pak')
+    pak::pak("joshuamarie/box@feature/baler-support")
+    ```
 
 ## Usage
 

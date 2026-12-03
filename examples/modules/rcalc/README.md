@@ -2,8 +2,8 @@
 # Demo module: Calculus in R
 
 This is a sibling `box-bale` module of another demo called `{convert}`,
-which this module involves compiled codes which contains small set of
-functions involving calculus.
+which this module involves compiled codes containing small set of
+functions featuring calculus.
 
 ## Requirements
 
@@ -15,8 +15,9 @@ requirements:
 - `{baler}` binary (see
   [installation](https://baler-dev.github.io/baler/installation.html)
   for details)
-- `{box}` R package (see
-  [installation](https://baler-dev.github.io/baler/installation.html)
+- `{box}` R package by installing it through `baler box install` (or
+  click
+  [here](https://baler-dev.github.io/baler/installation.html#the-box-fork)
   for more details)
 
 ## Installation
@@ -25,10 +26,13 @@ The installation is long and verbose (if you consider the number of
 flags to pass), but it’s no-brainer.
 
 ``` bash
-baler install --git https://github.com/baler-dev/baler --module-dir examples/modules/rcalc --install-deps
+baler install -i --git https://github.com/baler-dev/baler --module-dir examples/modules/rcalc
 # or
-# baler install --git https://github.com/baler-dev/baler --branch main --module-dir examples/modules/rcalc --install-deps
+baler install --git https://github.com/baler-dev/baler --branch main --module-dir examples/modules/rcalc --install-deps
 ```
+
+> `-i` is a short term of `--install-deps` and this is available in
+> `{baler}` version 0.3.0 or greater.
 
 ## Usage
 
