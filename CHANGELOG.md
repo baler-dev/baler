@@ -2,6 +2,8 @@
 
 # Development version
 
+# v0.3.1
+
 ## Fixes
 
 -  `baler config --unset lib` now says that `BALER_LIB` was removed, instead of repeating the message for setting it.
