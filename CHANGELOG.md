@@ -2,6 +2,12 @@
 
 # Development version
 
+## Fixes
+
+-  `baler config --unset lib` now says that `BALER_LIB` was removed, instead of repeating the message for setting it.
+
+-  The unusual behavior of `baler config lib` which stores the old `BALER_LIB` now gets a hint to open a new one, instead of a warning that the variable takes precedence over the config file. This is applied for Windows only (#33). 
+
 # v0.3.0
 
 ## What's new
