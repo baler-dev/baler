@@ -48,9 +48,10 @@ fn set(key: &str, value: &str, no_env: bool) -> Result<()> {
         // Store what the file now holds, so `~` and the like are expanded
         // the same way `{box}` will see them.
         let lib = settings::layer_from_file(&path)?.lib;
-        report_env(user_env::sync_lib(lib.as_deref())?);
+        let synced = user_env::sync_lib(lib.as_deref())?;
+        report_env(synced, false);
     }
-    warn_if_overridden(key, &path)
+    warn_if_overridden(key, &path, key == "lib" && !no_env)
 }
 
 fn unset(key: &str, no_env: bool) -> Result<()> {
@@ -61,30 +62,46 @@ fn unset(key: &str, no_env: bool) -> Result<()> {
         println!("{key} is not set in {}", path.display());
     }
     if key == "lib" && !no_env {
-        report_env(user_env::sync_lib(None)?);
+        report_env(user_env::sync_lib(None)?, true);
     }
-    warn_if_overridden(key, &path)
+    warn_if_overridden(key, &path, key == "lib" && !no_env)
 }
 
-fn report_env(synced: Synced) {
-    match synced {
-        Synced::WindowsUser => println!(
-            "Set BALER_LIB in your user environment, which {{box}} reads. Restart R and your IDE to use it."
+fn report_env(synced: Synced, removed: bool) {
+    match (synced, removed) {
+        (Synced::WindowsUser, false) => println!(
+            "Set BALER_LIB in your user environment, which {{box}} reads. Restart R session to use it."
         ),
-        Synced::Renviron(path) => println!(
-            "Set BALER_LIB in {}, which {{box}} reads. Restart R to use it.",
+        (Synced::WindowsUser, true) => println!(
+            "Removed BALER_LIB from your user environment. Restart R session for it to take effect."
+        ),
+        (Synced::Renviron(path), false) => println!(
+            "Set BALER_LIB in {}, which {{box}} reads. Restart R session to use it.",
             path.display()
         ),
-        Synced::Nothing => {}
+        (Synced::Renviron(path), true) => println!(
+            "Removed BALER_LIB from {}. Restart R session for it to take effect.",
+            path.display()
+        ),
+        (Synced::Nothing, _) => {}
     }
 }
 
 /// An environment variable beats the file, so say so when what was just
-/// written is not the value that applies.
-fn warn_if_overridden(key: &str, path: &Path) -> Result<()> {
+/// written is not the value that applies. `stored_for_new_processes` is
+/// true when `lib` was also stored for new processes, which this terminal
+/// is not one of.
+fn warn_if_overridden(key: &str, path: &Path, stored_for_new_processes: bool) -> Result<()> {
     let after = settings::load(SettingsLayer::default())?;
     let (value, source) = after.get(key)?;
-    if matches!(source, Source::Env(_)) {
+    if !matches!(source, Source::Env(_)) {
+        return Ok(());
+    }
+    if stored_for_new_processes {
+        eprintln!(
+            "note: this terminal still has {source} set to {value}, so baler keeps using it here. Open a new terminal to pick up the change."
+        );
+    } else {
         eprintln!(
             "warning: {key} is still {value}, from {source}, which takes precedence over {}",
             path.display()
