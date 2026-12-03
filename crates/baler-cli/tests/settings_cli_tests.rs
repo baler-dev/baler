@@ -354,3 +354,56 @@ mod renviron {
         assert!(!home.path().join(".Renviron").exists());
     }
 }
+
+#[test]
+fn an_environment_variable_still_overriding_is_flagged_with_no_env() {
+    let home = Scratch::new("override-no-env");
+    let lib = home.path().join("mods");
+    let assert = baler(home.path())
+        .env("BALER_LIB", home.path().join("other"))
+        .args(["config", "--no-env", "lib", lib.to_str().unwrap()])
+        .assert()
+        .success();
+    assert!(stderr_of(&assert).contains("takes precedence"));
+}
+
+#[cfg(windows)]
+#[test]
+fn a_stale_terminal_is_told_to_open_a_new_one() {
+    let home = Scratch::new("stale-set");
+    let lib = home.path().join("mods");
+    let assert = baler(home.path())
+        .env("BALER_LIB", home.path().join("other"))
+        .args(["config", "lib", lib.to_str().unwrap()])
+        .assert()
+        .success();
+    let stderr = stderr_of(&assert);
+    assert!(stderr.contains("Open a new terminal"));
+    assert!(!stderr.contains("takes precedence"));
+}
+
+#[cfg(not(windows))]
+mod renviron_wording {
+    use super::*;
+
+    #[test]
+    fn a_variable_the_user_set_still_gets_the_precedence_warning() {
+        let home = Scratch::new("stale-set");
+        let lib = home.path().join("mods");
+        let assert = baler(home.path())
+            .env("BALER_LIB", home.path().join("other"))
+            .args(["config", "lib", lib.to_str().unwrap()])
+            .assert()
+            .success();
+        assert!(stderr_of(&assert).contains("takes precedence"));
+    }
+    #[test]
+    fn unset_says_it_removed_balerlib() {
+        let home = Scratch::new("unset-wording");
+        baler(home.path()).args(["config", "lib", home.path().join("mods").to_str().unwrap()]).assert().success();
+        let assert = baler(home.path()).args(["config", "--unset", "lib"]).assert().success();
+        let out = stdout_of(&assert);
+        assert!(out.contains("Removed BALER_LIB from"));
+        assert!(!out.contains("Set BALER_LIB"));
+    }
+}
