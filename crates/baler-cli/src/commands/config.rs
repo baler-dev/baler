@@ -51,7 +51,8 @@ fn set(key: &str, value: &str, no_env: bool) -> Result<()> {
         let synced = user_env::sync_lib(lib.as_deref())?;
         report_env(synced, false);
     }
-    warn_if_overridden(key, &path, key == "lib" && !no_env)
+    // warn_if_overridden(key, &path, key == "lib" && !no_env)
+    warn_if_overridden(key, &path, key == "lib" && !no_env && cfg!(windows))
 }
 
 fn unset(key: &str, no_env: bool) -> Result<()> {
@@ -64,7 +65,8 @@ fn unset(key: &str, no_env: bool) -> Result<()> {
     if key == "lib" && !no_env {
         report_env(user_env::sync_lib(None)?, true);
     }
-    warn_if_overridden(key, &path, key == "lib" && !no_env)
+    // warn_if_overridden(key, &path, key == "lib" && !no_env)
+    warn_if_overridden(key, &path, key == "lib" && !no_env && cfg!(windows))
 }
 
 fn report_env(synced: Synced, removed: bool) {
