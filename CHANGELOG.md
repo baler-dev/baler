@@ -2,6 +2,10 @@
 
 # Development version
 
+## Features
+
+-  Added a new `baler config edit` that opens the config file in your editor and checks it when you close it.
+
 # v0.3.1
 
 ## Fixes
