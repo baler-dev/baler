@@ -86,9 +86,9 @@ jobs:
 
           Unpack the archive, put `baler` on your `PATH`, and check it with `baler --version`.
 
-          ## `{box}` Installation
+          ## The patched `{box}`
 
-          `{baler}` modules are loaded through a forked`{box}` for now. With R installed, `baler` fetches the build made for your R version and platform from this release:
+          `{baler}` modules are loaded through a patched `{box}` for now. With R installed, `baler` fetches the build made for your R version and platform from this release:
 
           ``` bash
           baler box install
