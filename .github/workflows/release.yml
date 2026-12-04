@@ -86,9 +86,9 @@ jobs:
 
           Unpack the archive, put `baler` on your `PATH`, and check it with `baler --version`.
 
-          ## The patched `{box}`
+          ## `{box}` Installation
 
-          `{baler}` modules are loaded through a patched `{box}` for now. With R installed, `baler` fetches the build made for your R version and platform from this release:
+          `box-bale` modules are loaded with `box::use()`, but the current upstream `{box}` doesn't have an implementation that reads the installed `box-bale` modules, but rather through a forked `{box}` for now. With R installed, `baler` fetches the build made for your R version and platform from this release:
 
           ``` bash
           baler box install
