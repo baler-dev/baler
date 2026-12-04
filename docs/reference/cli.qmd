@@ -367,6 +367,7 @@ baler config [--show-origin]
 baler config <key>
 baler config <key> <value>
 baler config --unset <key>
+baler config edit
 ```
 
 | Command | What it does |
@@ -375,6 +376,7 @@ baler config --unset <key>
 | `baler config <key>` | Prints only the value, so a script can use it: `baler config lib`. |
 | `baler config <key> <value>` | Writes the setting to the config file. The file and `~/.baler` are created when they are missing, and the comments and other keys already in the file are kept. |
 | `baler config --unset <key>` | Removes the setting from the config file, so the layers below it decide again. A comment directly above the key is removed with it. |
+| `baler config edit` | Opens the config file in the editor named by `VISUAL`, or else `EDITOR`, or else `vi` (`notepad` on Windows). A value like `code -w` works. When the editor closes, `{baler}` checks the file and reports what is wrong with it. If you changed `lib`, `BALER_LIB` is updated as with `baler config lib`, and `--no-env` skips that. |
 
 The keys are `install-deps` and `lib`.
 
