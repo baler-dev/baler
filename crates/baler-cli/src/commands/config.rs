@@ -1,7 +1,8 @@
-use anyhow::Result;
+use anyhow::{Context, Result, bail};
 use baler_core::settings::{self, SettingsLayer, Source};
 use baler_core::user_env::{self, Synced};
 use std::path::Path;
+use std::process::Command;
 
 pub struct ConfigArgs {
     pub key: Option<String>,
@@ -16,6 +17,7 @@ pub fn run(args: ConfigArgs) -> Result<()> {
         (None, _) => list(args.show_origin),
         (Some(key), Some(value)) => set(&key, &value, args.no_env),
         (Some(key), None) if args.unset => unset(&key, args.no_env),
+        (Some(key), None) if key == "edit" => edit(args.no_env),
         (Some(key), None) => get(&key),
     }
 }
@@ -110,4 +112,81 @@ fn warn_if_overridden(key: &str, path: &Path, stored_for_new_processes: bool) ->
         );
     }
     Ok(())
+}
+
+/// Opens the config file in the user's editor, then checks what was saved.
+/// `lib` is stored for `{box}` outside this file, so a change made here
+/// has to be carried over the same way `baler config lib` does it.
+fn edit(no_env: bool) -> Result<()> {
+    let path = settings::user_config_path()?;
+    let parent = path.parent().context("The config file has no parent directory")?;
+    std::fs::create_dir_all(parent).with_context(|| format!("Could not create {}", parent.display()))?;
+    let before = settings::layer_from_file(&path).ok().and_then(|layer| layer.lib);
+    open_in_editor(&path)?;
+    if !path.exists() {
+        return Ok(());
+    }
+    let after = settings::layer_from_file(&path)
+        .with_context(|| format!("{} was saved, but it is not valid", path.display()))?
+        .lib;
+    if !no_env && before != after {
+        let synced = user_env::sync_lib(after.as_deref())?;
+        report_env(synced, after.is_none());
+    }
+    Ok(())
+}
+
+/// The editor to run: `VISUAL`, then `EDITOR`, then one every system has.
+fn editor_command(visual: Option<String>, editor: Option<String>) -> String {
+    [visual, editor]
+        .into_iter()
+        .flatten()
+        .find(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| if cfg!(windows) { "notepad" } else { "vi" }.to_string())
+}
+
+fn open_in_editor(path: &Path) -> Result<()> {
+    let editor = editor_command(std::env::var("VISUAL").ok(), std::env::var("EDITOR").ok());
+    // The editor is run through the shell, so a value like `code -w` works.
+    #[cfg(windows)]
+    let status = {
+        use std::os::windows::process::CommandExt;
+        Command::new("cmd").arg("/C").raw_arg(format!("{editor} \"{}\"", path.display())).status()
+    };
+    #[cfg(not(windows))]
+    let status = Command::new("sh").arg("-c").arg(format!("{editor} \"$1\"")).arg("baler").arg(path).status();
+    let status = status.with_context(|| format!("Could not run the editor `{editor}`"))?;
+    if !status.success() {
+        bail!("The editor `{editor}` exited with {status}");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::editor_command;
+
+    fn some(text: &str) -> Option<String> {
+        Some(text.to_string())
+    }
+
+    #[test]
+    fn visual_beats_editor() {
+        assert_eq!(editor_command(some("code -w"), some("nano")), "code -w");
+    }
+
+    #[test]
+    fn editor_is_used_without_visual() {
+        assert_eq!(editor_command(None, some("nano")), "nano");
+    }
+
+    #[test]
+    fn an_empty_value_counts_as_unset() {
+        assert_eq!(editor_command(some(" "), some("nano")), "nano");
+    }
+
+    #[test]
+    fn a_default_editor_is_used_when_neither_is_set() {
+        assert!(!editor_command(None, None).is_empty());
+    }
 }
