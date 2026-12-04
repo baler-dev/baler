@@ -407,3 +407,89 @@ mod renviron_wording {
         assert!(!out.contains("Set BALER_LIB"));
     }
 }
+
+// The editor is a small script that appends a line to the file it is given.
+#[cfg(unix)]
+mod edit {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn editor(home: &Path, body: &str) -> PathBuf {
+        let script = home.join("fake-editor");
+        std::fs::write(&script, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        script
+    }
+
+    fn append(home: &Path, line: &str) -> PathBuf {
+        editor(home, &format!("printf '%s\\n' '{line}' >> \"$1\""))
+    }
+
+    #[test]
+    fn edit_opens_the_config_file_in_the_editor() {
+        let home = Scratch::new("edit-install-deps");
+        let script = append(home.path(), "install-deps = true");
+        baler(home.path()).env("VISUAL", &script).args(["config", "edit"]).assert().success();
+        let assert = baler(home.path()).args(["config", "install-deps"]).assert().success();
+        assert_eq!(stdout_of(&assert).trim(), "true");
+    }
+
+    #[test]
+    fn edit_uses_editor_when_visual_is_not_set() {
+        let home = Scratch::new("edit-editor");
+        let script = append(home.path(), "install-deps = true");
+        baler(home.path()).env("EDITOR", &script).args(["config", "edit"]).assert().success();
+        assert!(std::fs::read_to_string(home.path().join(".baler").join("config.toml")).unwrap().contains("install-deps = true"));
+    }
+
+    #[test]
+    fn edit_that_saves_nothing_leaves_no_file() {
+        let home = Scratch::new("edit-nothing");
+        let script = editor(home.path(), "true");
+        baler(home.path()).env("VISUAL", &script).args(["config", "edit"]).assert().success();
+        assert!(!home.path().join(".baler").join("config.toml").exists());
+    }
+
+    #[test]
+    fn edit_reports_a_file_that_is_not_valid() {
+        let home = Scratch::new("edit-invalid");
+        let script = append(home.path(), "install-dep = true");
+        let assert = baler(home.path()).env("VISUAL", &script).args(["config", "edit"]).assert().failure();
+        assert!(stderr_of(&assert).contains("was saved, but it is not valid"));
+    }
+
+    #[test]
+    fn edit_fails_when_the_editor_fails() {
+        let home = Scratch::new("edit-editor-fails");
+        let script = editor(home.path(), "exit 1");
+        let assert = baler(home.path()).env("VISUAL", &script).args(["config", "edit"]).assert().failure();
+        assert!(stderr_of(&assert).contains("exited with"));
+    }
+
+    #[test]
+    fn edit_stores_a_changed_lib_for_r() {
+        let home = Scratch::new("edit-lib");
+        let lib = home.path().join("mods");
+        let script = append(home.path(), &format!("lib = \"{}\"", lib.display()));
+        baler(home.path()).env("VISUAL", &script).args(["config", "edit"]).assert().success();
+        let text = std::fs::read_to_string(home.path().join(".Renviron")).unwrap();
+        assert!(text.contains(&format!("BALER_LIB=\"{}\"", lib.display())));
+    }
+
+    #[test]
+    fn edit_with_no_env_leaves_the_renviron_alone() {
+        let home = Scratch::new("edit-lib-no-env");
+        let lib = home.path().join("mods");
+        let script = append(home.path(), &format!("lib = \"{}\"", lib.display()));
+        baler(home.path()).env("VISUAL", &script).args(["config", "edit", "--no-env"]).assert().success();
+        assert!(!home.path().join(".Renviron").exists());
+    }
+
+    #[test]
+    fn edit_does_not_touch_the_renviron_when_lib_is_unchanged() {
+        let home = Scratch::new("edit-other-key");
+        let script = append(home.path(), "install-deps = true");
+        baler(home.path()).env("VISUAL", &script).args(["config", "edit"]).assert().success();
+        assert!(!home.path().join(".Renviron").exists());
+    }
+}
