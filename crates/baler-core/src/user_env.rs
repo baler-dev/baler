@@ -1,4 +1,4 @@
-//! Makes a saved `lib` visible to `{box}`, which reads `BALER_LIB`.
+//! Makes the modules folder visible to `{box}`, which reads `BALER_LIB`.
 //!
 //! A program cannot change the environment of the shell or R session that
 //! started it, so the value is stored where new processes pick it up: the
@@ -26,7 +26,8 @@ pub enum Synced {
     Nothing,
 }
 
-/// Stores `lib` as `BALER_LIB`, or removes it when `lib` is `None`.
+/// Stores `modules`, the folder `{box}` searches, as `BALER_LIB`, or removes
+/// it when `modules` is `None`.
 pub fn sync_lib(lib: Option<&Path>) -> Result<Synced> {
     if cfg!(windows) {
         set_windows_user_var(lib)
