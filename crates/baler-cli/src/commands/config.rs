@@ -1,4 +1,5 @@
 use anyhow::{Context, Result, bail};
+use baler_core::paths::modules_dir;
 use baler_core::settings::{self, SettingsLayer, Source};
 use baler_core::user_env::{self, Synced};
 use std::path::Path;
@@ -48,9 +49,10 @@ fn set(key: &str, value: &str, no_env: bool) -> Result<()> {
     println!("Wrote {key} to {}", path.display());
     if key == "lib" && !no_env {
         // Store what the file now holds, so `~` and the like are expanded
-        // the same way `{box}` will see them.
+        // the same way `{box}` will see them. `{box}` reads the modules
+        // folder, not the root.
         let lib = settings::layer_from_file(&path)?.lib;
-        let synced = user_env::sync_lib(lib.as_deref())?;
+        let synced = user_env::sync_lib(lib.as_deref().map(modules_dir).as_deref())?;
         report_env(synced, false);
     }
     // warn_if_overridden(key, &path, key == "lib" && !no_env)
@@ -97,6 +99,9 @@ fn report_env(synced: Synced, removed: bool) {
 /// is not one of.
 fn warn_if_overridden(key: &str, path: &Path, stored_for_new_processes: bool) -> Result<()> {
     let after = settings::load(SettingsLayer::default())?;
+    if key == "lib" {
+        warn_if_modules_overridden(&after, path, stored_for_new_processes);
+    }
     let (value, source) = after.get(key)?;
     if !matches!(source, Source::Env(_)) {
         return Ok(());
@@ -112,6 +117,26 @@ fn warn_if_overridden(key: &str, path: &Path, stored_for_new_processes: bool) ->
         );
     }
     Ok(())
+}
+
+/// `BALER_LIB` names the modules folder directly, so it beats the folder
+/// `lib` gives. It is only worth a word when it names another folder.
+fn warn_if_modules_overridden(after: &settings::Settings, path: &Path, stored_for_new_processes: bool) {
+    let modules = &after.modules;
+    if !matches!(modules.source, Source::Env(_)) || modules.value == modules_dir(&after.lib.value) {
+        return;
+    }
+    let (value, source) = (modules.value.display(), &modules.source);
+    if stored_for_new_processes {
+        eprintln!(
+            "note: this terminal still has {source} set to {value}, so baler keeps using it here. Open a new terminal to pick up the change."
+        );
+    } else {
+        eprintln!(
+            "warning: modules are still installed in {value}, from {source}, which takes precedence over lib in {}",
+            path.display()
+        );
+    }
 }
 
 /// Opens the config file in the user's editor, then checks what was saved.
@@ -130,7 +155,7 @@ fn edit(no_env: bool) -> Result<()> {
         .with_context(|| format!("{} was saved, but it is not valid", path.display()))?
         .lib;
     if !no_env && before != after {
-        let synced = user_env::sync_lib(after.as_deref())?;
+        let synced = user_env::sync_lib(after.as_deref().map(modules_dir).as_deref())?;
         report_env(synced, after.is_none());
     }
     Ok(())
