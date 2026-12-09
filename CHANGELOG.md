@@ -2,6 +2,16 @@
 
 # Development version
 
+## What's new
+
+-  `BALER_HOME` will set the root, as `lib` does in the config file. `BALER_LIB` names the modules folder itself, which is what `{box}` reads, and `baler config lib` generates it as `<lib>/.baler/modules` (#35).
+
+    -  A `BALER_LIB` you set by hand keeps working as the modules folder. 
+
+## Fixes
+
+-  A leftover from v0.3.0, where `lib` is a root, and modules are installed in `<lib>/.baler/modules`. The default `lib` is your home directory, so the default folder is still `~/.baler/modules` and nothing moves. If you had set a custom `lib`, move your modules into `<lib>/.baler/modules`, or they will not be found (#35).
+
 # v0.3.2
 
 ## Features
