@@ -378,13 +378,13 @@ baler config edit
 | `baler config --unset <key>` | Removes the setting from the config file, so the layers below it decide again. A comment directly above the key is removed with it. |
 | `baler config edit` | Opens the config file in the editor named by `VISUAL`, or else `EDITOR`, or else `vi` (`notepad` on Windows). A value like `code -w` works. When the editor closes, `{baler}` checks the file and reports what is wrong with it. If you changed `lib`, `BALER_LIB` is updated as with `baler config lib`, and `--no-env` skips that. |
 
-The keys are `install-deps` and `lib`.
+The keys are `install-deps` and `lib`. Here are more of the details: 
 
--   `install-deps` takes `on` or `off` (`true`, `false`, `1`, `0`, `yes` and `no` also work). It is off by default.
--   `lib` takes a path. It is stored as an absolute path, relative to where you run the command, unless it starts with `~/`, which is stored as typed so the file works on another machine.
+1.   `install-deps` takes `on` or `off` (`true`, `false`, `1`, `0`, `yes` and `no` also work). It is off by default.
+2.   `lib` takes a path, the root where `{baler}` keeps its files. Modules are installed in `.baler/modules` inside it, and the default is your home directory. It is stored as an absolute path, relative to where you run the command, unless it starts with `~/`, which is stored as typed so the file works on another machine.
 
 ::: {.callout-tip title="Rationale" collapse="true"}
-The [forked `{box}`](https://github.com/joshuamarie/box/blob/feature/baler-support/R/paths.r#L275) depends on the `BALER_LIB` environment variable for the customized location of installed `box-bale` modules, and a program cannot change the environment of a shell or R session that is already running.[^1] Else, it has to rely on the hard-coded configured `~/.baler/modules` path. `baler config lib <path>` also stores `BALER_LIB` where new processes pick it up, and you can undo it with `baler config --unset lib`.[^2]
+The [forked `{box}`](https://github.com/joshuamarie/box/blob/feature/baler-support/R/paths.r#L275) depends on the `BALER_LIB` environment variable for the customized location of installed `box-bale` modules, and a program cannot change the environment of a shell or R session that is already running.[^1] Else, it has to rely on the hard-coded configured `~/.baler/modules` path. `baler config lib <path>` also stores `BALER_LIB`, as `<path>/.baler/modules`, where new processes pick it up, and you can undo it with `baler config --unset lib`.[^2]
 
 [^1]: It varies on different machines, and here's what you need to know: 
 

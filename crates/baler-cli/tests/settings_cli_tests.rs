@@ -84,11 +84,18 @@ fn stdout_of(assert: &assert_cmd::assert::Assert) -> String {
 // ---- lib ----
 
 #[test]
-fn the_default_lib_is_under_the_home_directory() {
+fn the_default_lib_is_the_home_directory() {
     let home = Scratch::new("default-lib");
     let assert = baler(home.path()).args(["config", "lib"]).assert().success();
-    let expected = home.path().join(".baler").join("modules");
-    assert_eq!(stdout_of(&assert).trim(), expected.display().to_string());
+    assert_eq!(stdout_of(&assert).trim(), home.path().display().to_string());
+}
+
+#[test]
+fn modules_are_installed_in_the_baler_folder_of_the_default_lib() {
+    let home = Scratch::new("default-modules");
+    let project = init_project(home.path(), home.path());
+    baler(home.path()).args(["install", "--path", project.to_str().unwrap()]).assert().success();
+    assert!(home.path().join(".baler").join("modules").join("mymod").is_dir());
 }
 
 #[test]
@@ -106,8 +113,19 @@ fn the_environment_beats_the_config_file_for_the_lib() {
     let from_file = home.path().join("from-file");
     let from_env = home.path().join("from-env");
     write_config(home.path(), &format!("lib = {:?}\n", from_file.to_str().unwrap()));
-    let assert = baler(home.path()).env("BALER_LIB", &from_env).args(["config", "lib"]).assert().success();
+    let assert = baler(home.path()).env("BALER_HOME", &from_env).args(["config", "lib"]).assert().success();
     assert_eq!(stdout_of(&assert).trim(), from_env.display().to_string());
+}
+
+#[test]
+fn balerlib_names_the_modules_folder_and_leaves_the_lib_alone() {
+    let home = Scratch::new("modules-env");
+    let modules = home.path().join("my-modules");
+    let project = init_project(home.path(), home.path());
+    let assert = baler(home.path()).env("BALER_LIB", &modules).args(["config", "lib"]).assert().success();
+    assert_eq!(stdout_of(&assert).trim(), home.path().display().to_string());
+    baler(home.path()).env("BALER_LIB", &modules).args(["install", "--path", project.to_str().unwrap()]).assert().success();
+    assert!(modules.join("mymod").is_dir());
 }
 
 #[test]
@@ -243,7 +261,7 @@ fn config_lib_changes_where_install_puts_modules() {
     let project = init_project(home.path(), home.path());
     baler(home.path()).args(["config", "--no-env", "lib", lib.to_str().unwrap()]).assert().success();
     baler(home.path()).args(["install", "--path", project.to_str().unwrap()]).assert().success();
-    assert!(lib.is_dir());
+    assert!(lib.join(".baler").join("modules").join("mymod").is_dir());
     let assert = baler(home.path()).args(["list", "--names-only"]).assert().success();
     assert!(stdout_of(&assert).contains("mymod"));
 }
@@ -297,7 +315,7 @@ fn config_unset_lib_goes_back_to_the_default() {
     baler(home.path()).args(["config", "--no-env", "lib", home.path().join("mods").to_str().unwrap()]).assert().success();
     baler(home.path()).args(["config", "--no-env", "--unset", "lib"]).assert().success();
     let assert = baler(home.path()).args(["config", "lib"]).assert().success();
-    assert_eq!(stdout_of(&assert).trim(), home.path().join(".baler").join("modules").display().to_string());
+    assert_eq!(stdout_of(&assert).trim(), home.path().display().to_string());
 }
 
 #[test]
@@ -325,7 +343,7 @@ mod renviron {
         let lib = home.path().join("mods");
         let assert = baler(home.path()).args(["config", "lib", lib.to_str().unwrap()]).assert().success();
         let text = std::fs::read_to_string(home.path().join(".Renviron")).unwrap();
-        assert!(text.contains(&format!("BALER_LIB=\"{}\"", lib.display())));
+        assert!(text.contains(&format!("BALER_LIB=\"{}\"", lib.join(".baler").join("modules").display())));
         assert!(stdout_of(&assert).contains("Restart R"));
     }
 
@@ -473,7 +491,7 @@ mod edit {
         let script = append(home.path(), &format!("lib = \"{}\"", lib.display()));
         baler(home.path()).env("VISUAL", &script).args(["config", "edit"]).assert().success();
         let text = std::fs::read_to_string(home.path().join(".Renviron")).unwrap();
-        assert!(text.contains(&format!("BALER_LIB=\"{}\"", lib.display())));
+        assert!(text.contains(&format!("BALER_LIB=\"{}\"", lib.join(".baler").join("modules").display())));
     }
 
     #[test]

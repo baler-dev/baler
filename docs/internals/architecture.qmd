@@ -99,11 +99,10 @@ Two directories matter at runtime. The module install directory is read through 
 
 ### Module install directory
 
-Under `paths::resolve_install_dir()`, which returns the `lib` setting of `settings::current()`:
+Under `paths::resolve_install_dir()`, which returns the `modules` setting of `settings::current()`:
 
-1. `BALER_LIB`, if set and non-empty.
-2. `lib` in `~/.baler/config.toml`.
-3. `~/.baler/modules`.
+1. `BALER_LIB`, if set and non-empty, as the modules folder itself.
+2. `.baler/modules` inside `lib`, where `lib` is the first of `BALER_HOME`, `lib` in `~/.baler/config.toml`, and the home directory.
 
 The CLI builds the settings once, in `run()`. Code below it never reads these variables or the file itself. Without that call, as in library use and tests, `settings::current()` builds them from the environment and the config file on each call. See [Settings](../reference/settings.qmd).
 

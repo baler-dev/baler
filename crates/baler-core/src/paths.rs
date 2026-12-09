@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const BALER_R_LIB_ENV: &str = "BALER_R_LIB";
 const BALER_DIR: &str = ".baler";
@@ -18,21 +18,26 @@ pub(crate) fn home_dir() -> Result<PathBuf> {
     dirs::home_dir().context("Cannot find home directory")
 }
 
-/// `~/.baler`, which holds the installed modules and the config file.
+/// `~/.baler`, which holds the config file.
 pub fn baler_home_dir() -> Result<PathBuf> {
     Ok(home_dir()?.join(BALER_DIR))
 }
 
-/// `~/.baler/modules`, used when no setting names another directory.
-pub fn default_install_dir() -> Result<PathBuf> {
-    Ok(baler_home_dir()?.join(MODULES_DIR))
+/// The root `lib` has when no setting names another one: the home
+/// directory, so the modules land in `~/.baler/modules`.
+pub fn default_lib() -> Result<PathBuf> {
+    home_dir()
 }
 
-/// The directory modules are installed into, from the first of
-/// `BALER_LIB`, `lib` in `~/.baler/config.toml`, or the default.
-/// See [`crate::settings`].
+/// `<lib>/.baler/modules`, the folder `{box}` searches for modules.
+pub fn modules_dir(lib: &Path) -> PathBuf {
+    lib.join(BALER_DIR).join(MODULES_DIR)
+}
+
+/// The directory modules are installed into: `BALER_LIB` when it is set,
+/// otherwise `.baler/modules` inside `lib`. See [`crate::settings`].
 pub fn resolve_install_dir() -> Result<PathBuf> {
-    Ok(crate::settings::current()?.lib.value)
+    Ok(crate::settings::current()?.modules.value)
 }
 
 pub struct RPlatform {
