@@ -6,6 +6,7 @@ pub mod license;
 pub mod paths;
 pub mod project_files;
 pub mod ops;
+pub mod repo;
 pub mod resolver;
 pub mod settings;
 pub mod user_env;
