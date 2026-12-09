@@ -407,6 +407,31 @@ fn install_bare_name_without_repo_still_gets_the_original_reserved_error() {
     assert!(stderr.contains("--repo"), "stderr was:\n{stderr}");
 }
 
+#[test]
+fn install_git_with_a_malformed_github_short_form_names_the_form_to_use() {
+    let assert = baler_cmd().args(["install", "--git", "gh:nonsense"]).assert().failure();
+
+    let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
+    assert!(stderr.contains("gh:owner/repo"), "stderr was:\n{stderr}");
+}
+
+#[test]
+fn install_git_with_a_gitlab_short_form_needs_a_group_and_a_project() {
+    let assert = baler_cmd().args(["install", "--git", "gl:project"]).assert().failure();
+
+    let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
+    assert!(stderr.contains("gl:group/project"), "stderr was:\n{stderr}");
+}
+
+#[test]
+fn install_a_short_form_without_git_is_still_a_reserved_module_name() {
+    let assert = baler_cmd().args(["install", "gh:user/repo"]).assert().failure().code(1);
+
+    let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
+    assert!(stderr.contains("looks like a module name"), "stderr was:\n{stderr}");
+    assert!(stderr.contains("--git"), "stderr was:\n{stderr}");
+}
+
 // ---- lock / bundle --locked ----
 //
 // These use a freshly `init`ed project, which declares no R packages, so
