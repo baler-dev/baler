@@ -2,43 +2,53 @@
 title: "Settings"
 ---
 
-Two settings belong to your machine, not to a module: where installed modules live (`lib`), and whether `baler install` also installs dependencies (`install-deps`). They are not part of `baler.toml`, which is a module's manifest and is shipped inside its bundle.
+Currently, there are *two* `{baler}` settings belong to your machine^[note: the module source you are working on doesn't affected by the settings]: (1) the root where `{baler}` keeps its files and installed modules (`lib`), and (2) whether `baler install` also installs dependencies (`install-deps`). They are not part of `baler.toml`, the `box-bale` module's metadata manifest and shipped inside its bundle. Things would get widly, particularly the configuration for the package dependency installation, so here's a summary attempt in a following table form: 
 
 | Setting | Flag | Environment variable | Config file key | Default |
 |---|---|---|---|---|
-| Install directory | none | `BALER_LIB` | `lib` | `~/.baler/modules` |
+| Library root | none | `BALER_HOME` | `lib` | your home directory |
+| Modules folder | none | `BALER_LIB` | none, it is `<lib>/.baler/modules` | `~/.baler/modules` |
 | Install dependencies | `--install-deps` / `--no-install-deps` | `BALER_INSTALL_DEPS` | `install-deps` | off |
 
 ## Which one wins
 
-Each setting is looked up in this order, and the first layer that sets it decides:
+Each setting is looked up the table above in this order, and the first layer that sets it decides the following:
 
 1.  The command line flag.
 2.  The environment variable.
 3.  The config file, `~/.baler/config.toml`.
-4.  The default.
+4.  Else, *the default*. 
 
-A layer decides only what it sets, so a config file that sets `lib` leaves `install-deps` to the layers below it. If both `--install-deps` and `--no-install-deps` are given, the last one wins.
+Each setting is checked on its own. For instance, within the configuration file, if it sets `lib` but nothing for `install-deps`, then `lib` comes from the file and `install-deps` uses the default. For example, if the config file has `install-deps = false`, you have to pass `-i`/`--install-deps` in a plain `baler install` which skips the installation of package dependencies, since after all, the flag comes first. Moreover, if you give both `--install-deps` and `--no-install-deps`, the last one wins.
 
-This is the same idea as `.libPaths()`, `R_LIBS_USER` and `.Renviron` in R. Put what is specific to a machine in the config file, and use the environment variable or the flag for a single run, such as CI.
+::: {.callout-tip title="Reference and a tip"}
+The idea taken by `baler config lib` is taken from `.libPaths()`, `R_LIBS_USER` and `.Renviron` in R. You can configure the file to put what is specific to a machine, and then use the environment variable or the flag for a single run, such as CI.
+:::
 
 ## The configuation file
 
-`~/.baler/config.toml` sits next to the default install directory. You can edit it by hand, or let `baler config` do it, which keeps your comments (see [Machine settings](cli.qmd#config)). `baler config --show-origin` shows which layer each value comes from. Here's an example anatomy: 
+`~/.baler/config.toml` sits next to the default installed `box-bale` modules path folder. You can edit it by hand, or let `baler config` do it, which keeps your comments (see [Machine settings](cli.qmd#config)). `baler config --show-origin` shows which layer each value comes from. Here's an example anatomy: 
 
 ``` toml
 install-deps = true
 # install-deps = false
-# lib = "~/R/baler-modules"  
+# lib = "path/to/R/baler"
+# lib = "~/R/baler"
 ```
 
-A path must be absolute. A leading `~/` as shown here points out your home directory. Currently, setting up a relative path will bail and that's because a config file has no current directory to be relative to. Another thing is that you can edit it by your own but watch out: when you write a configuration that is unknown (or even a typo) to `{baler}` is an error, so if you try to write something like `install-dep = true` is reported, rather than being ignored.^[A missing file also has the same case.] Use an absolute path for `BALER_LIB`. If you give a relative one, `baler` reads it relative to the directory you run it in, but other programs that read the variable, like R, may not.
+A path must be absolute. A leading `~/` as shown in line 4 points out your home directory. Currently, setting up a relative path will bail and that's because a config file has no current directory to be relative to. Another thing is that you can edit it by your own but watch out: when you write a configuration that is unknown (or even a typo) to `{baler}` is an error, so if you try to write something like `install-dep = true` is reported, rather than being ignored.^[A missing file also has the same case.] Use an absolute path for `BALER_HOME` and `BALER_LIB`. If you give a relative one, `baler` reads it relative to the directory you run it in, but other programs that read the variable, like R, may not.
 
-## Making `{box}` see the install directory
+## Where the modules are
+
+`lib` is a root, not the modules folder. `{baler}` installs modules into `<lib>/.baler/modules`, so with `lib` set to `~/R/baler` they go to `~/R/baler/.baler/modules`. The default `lib` is your home directory, which gives `~/.baler/modules`.
+
+There are two environment variables, and they mean different things. `BALER_HOME` is the root and takes the place of `lib`. `BALER_LIB` is the modules folder itself, the one `{box}` reads. You set `lib` or `BALER_HOME`, and `{baler}` generates `BALER_LIB` from it. A `BALER_LIB` you set yourself wins, and names the modules folder directly.
+
+## Making `{box}` see the modules folder
 
 There are two ways of how `{box}` looks up the location of where `box-bale` modules are installed. 
 
-1.  `{box}` finds modules through `BALER_LIB`, not through the config file. Setting `lib` with `baler config lib <path>` therefore also stores `BALER_LIB` for new processes: in your user environment on Windows, in `~/.Renviron` on Linux and macOS. Pass `--no-env` to skip that. If you edit the config file by hand instead, set `BALER_LIB` yourself. Details are in [Machine settings](cli.qmd#config).
+1.  `{box}` finds modules through `BALER_LIB`, not through the config file. Setting `lib` with `baler config lib <path>` therefore also stores `BALER_LIB`, as `<path>/.baler/modules`, for new processes: in your user environment on Windows, in `~/.Renviron` on Linux and macOS. Pass `--no-env` to skip that. If you edit the config file by hand instead, set `BALER_LIB` yourself. Details are in [Machine settings](cli.qmd#config).
 
 2.  Without changing anything and `{box}` has to locate it with the hardcoded `~/.baler/modules` path. 
 
@@ -50,4 +60,4 @@ There are two ways of how `{box}` looks up the location of where `box-bale` modu
 
 These settings change where files go and what gets fetched. They never change what `baler lock` writes, so the same `baler.lock` comes out whichever `lib` is set.
 
-`lib` is for the modules directory only. The R package library has its own variables, described in [Architecture](../internals/architecture.qmd#path-resolution).
+`lib` is for modules and `{baler}`'s own files only. The R package library has its own variables, described in [Architecture](../internals/architecture.qmd#path-resolution).
