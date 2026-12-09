@@ -1,5 +1,6 @@
 mod archive;
 mod github;
+mod gitlab;
 mod native;
 
 use anyhow::{bail, Result};
@@ -29,10 +30,11 @@ pub struct InstallRequest {
     pub version: Option<String>,
     /// Local directory or .tar.gz. This inspired by `cargo install --path`.
     pub path: Option<String>,
-    /// A GitHub repository URL, e.g. `https://github.com/user/repo`.
-    /// Named `--git` to match Cargo's flag, but the fetch underneath
-    /// (see github.rs) only speaks GitHub's tarball API, not generic
-    /// git — a GitLab or self-hosted URL will fail here today.
+    /// A GitHub or GitLab repository, e.g. `https://github.com/user/repo`
+    /// or `gl:group/project`. Named `--git` to match Cargo's flag, but the
+    /// fetch underneath (see github.rs and gitlab.rs) only speaks those
+    /// two hosts' archive APIs, not generic git, so a self-hosted URL
+    /// will fail here today.
     pub git: Option<String>,
     pub branch: Option<String>,
     pub tag: Option<String>,
@@ -51,7 +53,7 @@ pub struct InstallRequest {
 enum InstallSource {
     Tar(PathBuf),
     Dir(PathBuf),
-    GitHub { url: String, module_dir: Option<String>, git_ref: Option<String> },
+    Git { url: String, module_dir: Option<String>, git_ref: Option<String> },
     Url(String),
     Registry { name: String, repo: String, version: Option<String> },
 }
@@ -68,7 +70,7 @@ pub fn run(req: InstallRequest, install_deps: bool, extras: bool) -> Result<()> 
     match resolve_source(req)? {
         InstallSource::Tar(path) => install_from_tar(&path, install_deps, None, extras),
         InstallSource::Dir(path) => install_from_dir(&path, install_deps, extras),
-        InstallSource::GitHub { url, module_dir, git_ref } => {
+        InstallSource::Git { url, module_dir, git_ref } => {
             install_from_github(&url, module_dir.as_deref(), git_ref.as_deref(), install_deps, extras)
         }
         InstallSource::Url(url) => {
@@ -115,7 +117,7 @@ fn resolve_source(req: InstallRequest) -> Result<InstallSource> {
         }
         let git_ref = req.branch.or(req.tag).or(req.rev);
         let url = crate::repo::normalize(&url)?;
-        return Ok(InstallSource::GitHub { url, module_dir: req.module_dir, git_ref });
+        return Ok(InstallSource::Git { url, module_dir: req.module_dir, git_ref });
     }
 
     if let Some(p) = req.path {
