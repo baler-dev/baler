@@ -184,7 +184,7 @@ Use exactly one of `<name>`, `--path`, `--git`, or `--url` to say where to insta
 |---|---|
 | `<name>` (positional) | A bare module name for a registry lookup, nothing else. Never guessed as a path, mirrors `cargo install <crate>`/`pip install <pkg>` exactly. Needs `--repo` or it errors, telling you to use `--repo`, `--path`, `--git`, or `--url` instead. |
 | `--path <dir-or-tar.gz>` | A directory containing `baler.toml`, or a `.tar.gz` produced by `baler bundle`. The only way to install from a local source, mirrors `cargo install --path`. |
-| `--git <url>` | A GitHub repository URL, e.g. `https://github.com/user/repo`. Fetches through GitHub's tarball API, not generic git, so a GitLab or self-hosted URL won't work despite the flag's name. Add `--branch`, `--tag`, or `--rev` to pin a ref (pick one), and `--module-dir <dir>` if the repo holds more than one module. |
+| `--git <url>` | A GitHub or GitLab repository: `https://github.com/user/repo`, `https://gitlab.com/group/project`, or the short forms `gh:user/repo` and `gl:group/project`. GitLab allows subgroups, as in `gl:group/sub/project`. Fetches through each host's archive API, not generic git, so a self-hosted GitLab or any other host won't work despite the flag's name. Add `--branch`, `--tag`, or `--rev` to pin a ref (pick one), and `--module-dir <dir>` if the repo holds more than one module. |
 | `--url <tarball>` | Installs directly from an already-bundled archive URL, such as a GitHub Release asset from `baler bundle`. Must end in `.tar.gz`, checked up front. |
 | `--repo <url>` | Looks up `<name>` in a module registry at `<url>`. Registries aren't built yet, so this currently just fails with a clear "not implemented" error. Add `--version <constraint>` once registries exist. |
 
@@ -198,7 +198,9 @@ Modules are installed from the source their entry declares under `[dependencies.
 
 R packages declared with `git` are fetched from GitHub's API as well. They send `GITHUB_TOKEN` (or `GH_TOKEN`) when one is set, so set it in CI to stay clear of the same rate limit and to reach private repositories. See [R packages from GitHub](baler-toml.qmd#github-packages).
 
-Installing via `--git` needs internet access to reach GitHub. Requests to GitHub's API send `GITHUB_TOKEN` (or `GH_TOKEN`) when one is set, and only to `api.github.com` over HTTPS, never to a host given with `--url`. Set the token in CI to stay clear of GitHub's rate limit for anonymous requests and to reach private repositories. When GitHub answers 404, 403 or 429 and no token is set, the error says so and names the variable to set.
+Installing via `--git` needs internet access to reach GitHub or GitLab. Requests to GitHub's API send `GITHUB_TOKEN` (or `GH_TOKEN`) when one is set, and only to `api.github.com` over HTTPS, never to a host given with `--url`. Set the token in CI to stay clear of GitHub's rate limit for anonymous requests and to reach private repositories. When GitHub answers 404, 403 or 429 and no token is set, the error says so and names the variable to set.
+
+GitLab works the same way with `GITLAB_TOKEN`, which is sent only to `gitlab.com` over HTTPS. A private GitLab project answers 404 without a token, so the error says to set it.
 
 ## The patched `{box}` {#box}
 
@@ -233,7 +235,7 @@ v.  When no build matches your R version and platform, the error lists the R ver
 
 ### Environment
 
-`BALER_R_LIB` and `R_LIBS_USER` choose the library, in that order, as described in [Architecture](../internals/architecture.qmd#path-resolution). `GITHUB_TOKEN` (or `GH_TOKEN`) is sent to `api.github.com` only. `BALER_RELEASE_API` points the release lookup at another API root, such as a mirror, and never changes where the token goes.
+`BALER_R_LIB` and `R_LIBS_USER` choose the library, in that order, as described in [Architecture](../internals/architecture.qmd#path-resolution). `GITHUB_TOKEN` (or `GH_TOKEN`) is sent to `api.github.com` only, and `GITLAB_TOKEN` to `gitlab.com` only. `BALER_RELEASE_API` points the release lookup at another API root, such as a mirror, and never changes where the token goes.
 
 ## Lock and lockfile
 
