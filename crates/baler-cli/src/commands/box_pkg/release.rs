@@ -15,10 +15,13 @@ use tar::Archive;
 
 const DEFAULT_API: &str = "https://api.github.com";
 const REPO: &str = "baler-dev/baler";
-/// The {box} builds are attached to baler's own release, so without a tag the
-/// release of this version is used.
+/// The {box} builds have a release of their own, `box-v<version>`, which is not
+/// a baler release. This is the one this version of baler installs when no tag
+/// is given. It is changed by hand when baler moves to a newer build.
+const BOX_TAG: &str = "box-v1.2.3.261119";
+
 fn default_tag() -> String {
-    format!("v{}", env!("CARGO_PKG_VERSION"))
+    BOX_TAG.to_owned()
 }
 
 /// Points the release lookup at another API root, such as a mirror or a test
@@ -139,7 +142,7 @@ fn send(url: &str, accept: Option<&str>) -> Result<reqwest::blocking::Response> 
     }
 }
 
-/// The release tagged `tag`, or the one for this version of baler.
+/// The release tagged `tag`, or the {box} build this version of baler is pinned to.
 pub fn fetch_release(tag: Option<&str>) -> Result<Release> {
     let root = api_root();
     let default = default_tag();

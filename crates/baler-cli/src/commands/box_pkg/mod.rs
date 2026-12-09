@@ -1,10 +1,11 @@
 //! `baler box`: installs and inspects the patched {box} that baler modules
 //! are loaded with.
 //!
-//! The pre-built {box} archives are attached to baler's own GitHub release
-//! (built by `build-box.yml`, attached by `refresh-box.yml`) as one bundle,
-//! `box-binaries.tar.gz`. This command downloads the bundle from the release
-//! of this version, checks it against its published SHA-256, takes out the
+//! The pre-built {box} archives are attached to a GitHub release of their own,
+//! `box-v<version>` (built by `build-box.yml`, attached by `refresh-box.yml`),
+//! as one bundle, `box-binaries.tar.gz`. This command downloads the bundle from
+//! the release this version of baler is pinned to, checks it against its
+//! published SHA-256, takes out the
 //! archive that matches the platform and the R on this machine, and puts that
 //! into the R library. It reuses `baler-core`'s binary installer, so R itself
 //! is only asked for its version and its library path, and `R CMD INSTALL` is
