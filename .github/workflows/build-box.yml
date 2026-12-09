@@ -9,7 +9,7 @@ name: "Build box"
 # BOX_REPO and BOX_REF, else the joshuamarie/box fork. The ref is turned into
 # one commit first, so every job builds the same code.
 #
-# Called by release.yml and refresh-box.yml, and runnable on its own from the
+# Called by refresh-box.yml, and runnable on its own from the
 # Actions tab.
 
 on:

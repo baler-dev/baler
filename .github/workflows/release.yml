@@ -88,13 +88,13 @@ jobs:
 
           ## `{box}` Installation
 
-          `box-bale` modules are loaded with `box::use()`, but the current upstream `{box}` doesn't have an implementation that reads the installed `box-bale` modules, but rather through a forked `{box}` for now. With R installed, `baler` fetches the build made for your R version and platform from this release:
+          `box-bale` modules are loaded with `box::use()`, but the current upstream `{box}` doesn't have an implementation that reads the installed `box-bale` modules, but rather through a forked `{box}` for now. With R installed, `baler` fetches the build made for your R version and platform from the `{box}` release it is pinned to:
 
           ``` bash
           baler box install
           ```
 
-          If this release has no build for your R version, compile the fork instead:
+          If there is no build for your R version, compile the fork instead:
 
           ``` r
           pak::pak("joshuamarie/box@feature/baler-support")
@@ -115,12 +115,3 @@ jobs:
             artifacts/*.sha256
             baler-installer.sh
             baler-installer.ps1
-
-  # Runs after the release is out, so a failed {box} build never blocks it.
-  # It is forced so that every baler release also picks up a new R version.
-  box:
-    needs: release
-    uses: ./.github/workflows/refresh-box.yml
-    with:
-      tag: ${{ github.ref_name }}
-      force: true
