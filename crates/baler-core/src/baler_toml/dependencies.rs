@@ -238,7 +238,7 @@ impl ModuleDep {
                 bail!("`git` and `url` are mutually exclusive, a module comes from one place.")
             }
             (Some(url), None) => Ok(Some(ModuleSource::Git {
-                url: url.clone(),
+                url: crate::repo::normalize(url)?,
                 git_ref: s.branch.clone().or_else(|| s.tag.clone()).or_else(|| s.rev.clone()),
                 module_dir: s.module_dir.clone(),
             })),

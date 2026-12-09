@@ -6,25 +6,20 @@ use tempfile::TempDir;
 use ::tar::Archive as TarArchive;
 use crate::baler_toml::{BalerToml, ModuleSource};
 use crate::lockfile;
+use crate::repo::{Host, Repo};
 use crate::ops::module_graph::ModuleFetcher;
 
 use super::archive::install_from_tar;
 
-/// Parses a bare GitHub repo URL (`https://github.com/user/repo`,
+/// Reads a GitHub repository (`gh:user/repo` or `https://github.com/user/repo`,
 /// trailing slash or `.git` suffix tolerated) into (user, repo).
 fn parse_github_repo_url(url: &str) -> Result<(String, String)> {
-    let rest = url
-        .strip_prefix("https://github.com/")
-        .or_else(|| url.strip_prefix("http://github.com/"))
-        .ok_or_else(|| anyhow::anyhow!("--git expects a github.com URL, got '{url}'"))?;
-    let rest = rest.trim_end_matches('/').trim_end_matches(".git");
-    let mut parts = rest.splitn(2, '/');
-    let user = parts.next().filter(|s| !s.is_empty());
-    let repo = parts.next().filter(|s| !s.is_empty());
-    match (user, repo) {
-        (Some(u), Some(r)) => Ok((u.to_owned(), r.to_owned())),
-        _ => bail!("--git expects https://github.com/user/repo, got '{url}'"),
+    let repo = Repo::parse(url)?;
+    if repo.host != Host::GitHub {
+        bail!("Installing from {} is not supported yet, got '{url}'", repo.host.name());
     }
+    let (user, name) = repo.path.split_once('/').expect("a GitHub path has an owner and a repo");
+    Ok((user.to_owned(), name.to_owned()))
 }
 
 /// GitHub's tarball endpoint for a repo, at `git_ref` if given, else

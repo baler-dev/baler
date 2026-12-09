@@ -114,6 +114,7 @@ fn resolve_source(req: InstallRequest) -> Result<InstallSource> {
             bail!("--branch, --tag, and --rev are mutually exclusive, pick one ref.");
         }
         let git_ref = req.branch.or(req.tag).or(req.rev);
+        let url = crate::repo::normalize(&url)?;
         return Ok(InstallSource::GitHub { url, module_dir: req.module_dir, git_ref });
     }
 

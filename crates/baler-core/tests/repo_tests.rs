@@ -1,3 +1,4 @@
+use baler_core::baler_toml::{ModuleDep, ModuleDepSpec, ModuleSource};
 use baler_core::repo::{has_prefix, normalize, Host, Repo};
 
 #[test]
@@ -70,4 +71,22 @@ fn only_the_two_prefixes_count() {
     assert!(!has_prefix("gx:user/repo"));
     assert!(!has_prefix("github.com/user/repo"));
     assert!(!has_prefix("mymodule"));
+}
+
+fn dep(git: &str) -> ModuleDep {
+    ModuleDep::Extended(ModuleDepSpec { git: Some(git.to_owned()), tag: Some("v1".into()), ..Default::default() })
+}
+
+#[test]
+fn a_short_form_in_baler_toml_becomes_the_url() {
+    let source = dep("gh:user/repo").source().unwrap().unwrap();
+    assert_eq!(
+        source,
+        ModuleSource::Git { url: "https://github.com/user/repo".into(), git_ref: Some("v1".into()), module_dir: None }
+    );
+}
+
+#[test]
+fn a_bad_short_form_in_baler_toml_is_an_error() {
+    assert!(dep("gh:nonsense").source().is_err());
 }
