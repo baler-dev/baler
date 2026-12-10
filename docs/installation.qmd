@@ -62,7 +62,7 @@ With R installed, one command does the whole job:
 baler box install
 ```
 
-It picks the file made for your R version and platform from the `{box}` release your `{baler}` version is pinned to, checks it against its published SHA-256, and installs it into your R library. That is the first of `BALER_R_LIB`, `R_LIBS_USER` and R's own first library path, the same one `baler install --install-deps` uses. No compiler is needed, and `R CMD INSTALL` is not run.
+It picks the file made for your R version and platform from the default `{box}` release, checks it against its published SHA-256, and installs it into your R library. That is the first of `BALER_R_LIB`, `R_LIBS_USER` and R's own first library path, the same one `baler install --install-deps` uses. No compiler is needed, and `R CMD INSTALL` is not run.
 
 -   A `{box}` that is already the baler build and already current is left alone, and `--force` installs it again.
 -   An upstream `{box}` in that library is not replaced unless you pass `--force`, because installing the fork replaces it. To keep both, point `BALER_R_LIB` at another library.
@@ -119,6 +119,8 @@ The full name is `box_<version>_R<major.minor>_<platform>`, for example `box_<ve
     ```
 
 The `{box}` builds have a release of their own, `box-v<version>`. A new one is made when the version of the fork changes, and that is checked every 6 hours. A change to the fork that keeps its version does not build again. To add the builds for a newer R version to a release, run the `Refresh box` workflow from the Actions tab with `force` ticked. Releases up to v0.3.2 keep the builds they have.
+
+When you give no `--tag`, `baler box install` takes the build named in `box-tag.txt` on the `box-current` release. A new build is not used until the `Promote box` workflow points `box-current` at it, so a version that is built but not tried yet is never installed by accident.
 
 ### Building it yourself
 
