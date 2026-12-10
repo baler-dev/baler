@@ -313,8 +313,8 @@ enum BoxCommands {
     /// into the R library. It never touches an upstream {box} unless --force
     /// is given, and does nothing when the installed build is already current.
     Install {
-        /// Release tag to take {box} from. Defaults to the {box} build this
-        /// version of baler is pinned to.
+        /// Release tag to take {box} from. Defaults to the {box} build that
+        /// the box-current release points to.
         #[arg(long)]
         tag: Option<String>,
 
