@@ -16,13 +16,11 @@ use tar::Archive;
 const DEFAULT_API: &str = "https://api.github.com";
 const REPO: &str = "baler-dev/baler";
 /// The {box} builds have a release of their own, `box-v<version>`, which is not
-/// a baler release. This is the one this version of baler installs when no tag
-/// is given. It is changed by hand when baler moves to a newer build.
-const BOX_TAG: &str = "box-v1.2.3.261119";
-
-fn default_tag() -> String {
-    BOX_TAG.to_owned()
-}
+/// a baler release. Which one baler installs when no tag is given is not kept
+/// in baler. A release called `box-current` holds a small file, `box-tag.txt`,
+/// with the tag of that build, and the `Promote box` workflow is what moves it.
+const POINTER_TAG: &str = "box-current";
+const POINTER_FILE: &str = "box-tag.txt";
 
 /// Points the release lookup at another API root, such as a mirror or a test
 /// server. The GitHub token is only ever sent to `api.github.com`, so this
@@ -142,20 +140,51 @@ fn send(url: &str, accept: Option<&str>) -> Result<reqwest::blocking::Response> 
     }
 }
 
-/// The release tagged `tag`, or the {box} build this version of baler is pinned to.
-pub fn fetch_release(tag: Option<&str>) -> Result<Release> {
-    let root = api_root();
-    let default = default_tag();
-    let tag = tag.unwrap_or(&default);
-    let url = format!("{root}/repos/{REPO}/releases/tags/{tag}");
+/// The release tagged `tag`, or None when there is no such release.
+fn fetch_tagged(tag: &str) -> Result<Option<Release>> {
+    let url = format!("{}/repos/{REPO}/releases/tags/{tag}", api_root());
     let response = match send(&url, Some("application/vnd.github+json")) {
         Ok(response) => response,
-        Err(e) if is_not_found(&e) => bail!("{REPO} has no release tagged '{tag}'."),
+        Err(e) if is_not_found(&e) => return Ok(None),
         Err(e) => return Err(e),
     };
     response
         .json::<Release>()
+        .map(Some)
         .with_context(|| format!("GitHub answered {url} with something that is not a release"))
+}
+
+/// The tag that the `box-current` release points to.
+fn default_tag() -> Result<String> {
+    let Some(pointer) = fetch_tagged(POINTER_TAG)? else {
+        bail!(
+            "{REPO} has no release tagged '{POINTER_TAG}', which says which {{box}} build to \
+             install. Pass --tag <tag> to choose one, such as box-v<version>."
+        );
+    };
+    let Some(file) = pointer.find(POINTER_FILE) else {
+        bail!(
+            "The '{POINTER_TAG}' release has no {POINTER_FILE}, so it does not say which {{box}} \
+             build to install. Pass --tag <tag> to choose one."
+        );
+    };
+    let tag = download_text(&file.browser_download_url)?.trim().to_owned();
+    check_tag(&tag).map_err(|e| {
+        anyhow::anyhow!("{POINTER_FILE} on the '{POINTER_TAG}' release is not usable. {e}")
+    })?;
+    Ok(tag)
+}
+
+/// The release tagged `tag`, or the {box} build that `box-current` points to.
+pub fn fetch_release(tag: Option<&str>) -> Result<Release> {
+    let tag = match tag {
+        Some(tag) => tag.to_owned(),
+        None => default_tag()?,
+    };
+    match fetch_tagged(&tag)? {
+        Some(release) => Ok(release),
+        None => bail!("{REPO} has no release tagged '{tag}'."),
+    }
 }
 
 /// A release file that is gone is the sign of a refresh in progress, so it is
