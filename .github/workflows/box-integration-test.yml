@@ -22,7 +22,7 @@ jobs:
             matrix:
                 os: [ubuntu-latest, macos-latest, windows-latest]
                 # release: `baler box install`, the path users take, which
-                # downloads the build on the release baler is pinned to.
+                # downloads the default build.
                 # source: compile the fork. It tests the fork itself, and
                 # still works when the release has no build for this R.
                 box-source: [release, source]
