@@ -299,8 +299,7 @@ enum Commands {
     },
 
     /// Install and inspect the patched {box} that baler modules are loaded
-    /// with. It comes pre-built from the baler release, so no compiler is
-    /// needed.
+    /// with. It comes pre-built, so no compiler is needed.
     #[command(name = "box")]
     BoxPkg {
         #[command(subcommand)]
@@ -314,8 +313,8 @@ enum BoxCommands {
     /// into the R library. It never touches an upstream {box} unless --force
     /// is given, and does nothing when the installed build is already current.
     Install {
-        /// Release tag to take {box} from. Defaults to the latest release,
-        /// the one whose {box} files are kept up to date.
+        /// Release tag to take {box} from. Defaults to the {box} build this
+        /// version of baler is pinned to.
         #[arg(long)]
         tag: Option<String>,
 
