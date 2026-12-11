@@ -2,8 +2,8 @@ name: "Refresh box"
 
 # Builds the {box} bundle for the version in the fork's DESCRIPTION, on its own
 # release, box-v<version>. A {baler} release does not build {box}. It installs
-# the box-v<version> release that box-current points to. This workflow never
-# moves that, so a new build is not used until Promote box is run for it.
+# the box-v<version> release with the highest version, which is the build this
+# workflow made last.
 #
 # The bundle is one file, box-binaries.tar.gz, with box-sha256sums.txt and
 # box-source.txt next to it. The release is made when the build job succeeds,
