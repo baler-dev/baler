@@ -5,6 +5,7 @@ description = "Unit conversion utilities for mass and temperature. This is used 
 authors = [
     { name = "Joshua Marie", email = "joshua.marie.k@gmail.com" }
 ]
+keywords = ["convert", "mass", "temperature"]
 license = "Unknown"
 r_version = ">4.0.0"
 readme = "README.md"

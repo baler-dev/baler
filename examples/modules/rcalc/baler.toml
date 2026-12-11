@@ -6,6 +6,7 @@ readme = "README.md"
 authors = [
     { name = "Joshua Marie", email = "joshua.marie.k@gmail.com" }
 ]
+keywords = ["math", "calculus", "compiled", "c", "cpp"]
 license = "Unknown"
 r_version = ">=4.1.0"
 src = "src/"
