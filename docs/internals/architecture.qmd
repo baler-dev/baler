@@ -119,3 +119,7 @@ The third step is a real subprocess call. Invoking `baler install --install-deps
 :::
 
 The build cache has its own override, `BALER_CACHE_DIR`, described under [Build cache](../reference/native-code.qmd#build-cache).
+
+## AI usage
+
+Parts of `{baler}` were written with the help of an AI assistant, Claude by Anthropic, for code, tests, docs and release scripts. The design and the decisions are the maintainer's, every change goes through a pull request that is read and run before it is merged, and the test suite and CI run on all of it. If you find something that reads wrong or behaves wrong, open an issue, whoever wrote the line.
