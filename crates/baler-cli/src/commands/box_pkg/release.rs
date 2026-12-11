@@ -16,11 +16,11 @@ use tar::Archive;
 const DEFAULT_API: &str = "https://api.github.com";
 const REPO: &str = "baler-dev/baler";
 /// The {box} builds have a release of their own, `box-v<version>`, which is not
-/// a baler release. Which one baler installs when no tag is given is not kept
-/// in baler. A release called `box-current` holds a small file, `box-tag.txt`,
-/// with the tag of that build, and the `Promote box` workflow is what moves it.
-const POINTER_TAG: &str = "box-current";
-const POINTER_FILE: &str = "box-tag.txt";
+/// a baler release. With no tag given, baler takes the one with the highest
+/// version.
+const BOX_TAG_PREFIX: &str = "box-v";
+const PAGE_SIZE: usize = 100;
+const MAX_PAGES: usize = 5;
 
 /// Points the release lookup at another API root, such as a mirror or a test
 /// server. The GitHub token is only ever sent to `api.github.com`, so this
@@ -154,34 +154,61 @@ fn fetch_tagged(tag: &str) -> Result<Option<Release>> {
         .with_context(|| format!("GitHub answered {url} with something that is not a release"))
 }
 
-/// The tag that the `box-current` release points to.
-fn default_tag() -> Result<String> {
-    let Some(pointer) = fetch_tagged(POINTER_TAG)? else {
-        bail!(
-            "{REPO} has no release tagged '{POINTER_TAG}', which says which {{box}} build to \
-             install. Pass --tag <tag> to choose one, such as box-v<version>."
-        );
-    };
-    let Some(file) = pointer.find(POINTER_FILE) else {
-        bail!(
-            "The '{POINTER_TAG}' release has no {POINTER_FILE}, so it does not say which {{box}} \
-             build to install. Pass --tag <tag> to choose one."
-        );
-    };
-    let tag = download_text(&file.browser_download_url)?.trim().to_owned();
-    check_tag(&tag).map_err(|e| {
-        anyhow::anyhow!("{POINTER_FILE} on the '{POINTER_TAG}' release is not usable. {e}")
-    })?;
-    Ok(tag)
+/// The version in a {box} release tag, as the integers it is made of. The
+/// tag of anything else, or a version that is not integers joined by `.` or
+/// `-`, gives None. The integers are compared one by one, so 1.2.3.261119.1 is
+/// above 1.2.3.261119 and 1.2.3.261119 is above 1.2.3.99.
+fn box_version(tag: &str) -> Option<Vec<u64>> {
+    tag.strip_prefix(BOX_TAG_PREFIX)?
+        .split(['.', '-'])
+        .map(|part| part.parse().ok())
+        .collect()
 }
 
-/// The release tagged `tag`, or the {box} build that `box-current` points to.
+/// One page of the releases, newest first.
+fn fetch_page(page: usize) -> Result<Vec<Release>> {
+    let url = format!(
+        "{}/repos/{REPO}/releases?per_page={PAGE_SIZE}&page={page}",
+        api_root()
+    );
+    send(&url, Some("application/vnd.github+json"))?
+        .json::<Vec<Release>>()
+        .with_context(|| format!("GitHub answered {url} with something that is not a list of releases"))
+}
+
+/// The {box} release with the highest version.
+fn latest_box_release() -> Result<Release> {
+    let mut latest: Option<(Vec<u64>, Release)> = None;
+    for page in 1..=MAX_PAGES {
+        let releases = fetch_page(page)?;
+        let count = releases.len();
+        for release in releases {
+            let Some(version) = box_version(&release.tag_name) else {
+                continue;
+            };
+            if latest.as_ref().is_none_or(|(highest, _)| version > *highest) {
+                latest = Some((version, release));
+            }
+        }
+        if count < PAGE_SIZE {
+            break;
+        }
+    }
+    match latest {
+        Some((_, release)) => Ok(release),
+        None => bail!(
+            "{REPO} has no {{box}} release, whose tag is {BOX_TAG_PREFIX}<version>. Pass --tag <tag> \
+             to choose a release."
+        ),
+    }
+}
+
+/// The release tagged `tag`, or the {box} release with the highest version.
 pub fn fetch_release(tag: Option<&str>) -> Result<Release> {
-    let tag = match tag {
-        Some(tag) => tag.to_owned(),
-        None => default_tag()?,
+    let Some(tag) = tag else {
+        return latest_box_release();
     };
-    match fetch_tagged(&tag)? {
+    match fetch_tagged(tag)? {
         Some(release) => Ok(release),
         None => bail!("{REPO} has no release tagged '{tag}'."),
     }
@@ -314,6 +341,23 @@ pub fn verify_sha256(path: &Path, expected: &str, label: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_version_of_a_box_tag() {
+        assert_eq!(box_version("box-v1.2.3.261119.1"), Some(vec![1, 2, 3, 261119, 1]));
+        assert_eq!(box_version("box-v1.2-3"), Some(vec![1, 2, 3]));
+        for bad in ["v0.3.2", "box-current", "box-v", "box-v1.x", "box-v1..2", "xbox-v1.2"] {
+            assert_eq!(box_version(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn versions_are_compared_by_their_integers() {
+        let v = |tag| box_version(tag).unwrap();
+        assert!(v("box-v1.2.3.261119.1") > v("box-v1.2.3.261119"));
+        assert!(v("box-v1.2.3.261119") > v("box-v1.2.3.99"));
+        assert!(v("box-v1.10") > v("box-v1.9.9"));
+    }
 
     #[test]
     fn accepts_release_tags() {

@@ -106,20 +106,13 @@ fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// What the fake `box-current` release says.
-enum Pointer {
-    /// A `box-tag.txt` holding this text.
-    To(String),
-    /// The release is there, but it has no `box-tag.txt`.
-    NoFile,
-    /// There is no `box-current` release.
-    NoRelease,
-}
-
 /// What the fake release serves.
 struct Fixture {
     tag: String,
-    pointer: Pointer,
+    /// The tags of other releases of the repository, which have no files.
+    others: Vec<String>,
+    /// Whether the list of releases is served.
+    list: bool,
     assets: Vec<(String, Vec<u8>)>,
     omit_source: bool,
 }
@@ -140,7 +133,8 @@ impl Fixture {
         let checksum = checksum.unwrap_or_else(|| sha256_hex(&bundle));
         Self {
             tag: FIXTURE_TAG.to_owned(),
-            pointer: Pointer::To(FIXTURE_TAG.to_owned()),
+            others: Vec::new(),
+            list: true,
             assets: vec![
                 (bundle_name(), bundle),
                 (
@@ -157,8 +151,8 @@ impl Fixture {
     }
 }
 
-/// Serves `fixture` as a {box} release of baler-dev/baler, with a `box-current` release that points
-/// to it, and returns the base URL. The thread ends with the test process.
+/// Serves `fixture` as a {box} release of baler-dev/baler, listed with its other releases, and
+/// returns the base URL. The thread ends with the test process.
 fn serve(fixture: Fixture) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
@@ -175,28 +169,19 @@ fn serve(fixture: Fixture) -> String {
         }));
         routes.insert(format!("/download/{name}"), body.clone());
     }
-    let release = serde_json::json!({ "tag_name": "v9.9.9", "assets": listed });
+    let release = serde_json::json!({ "tag_name": fixture.tag, "assets": listed });
     routes.insert(
         format!("/repos/baler-dev/baler/releases/tags/{}", fixture.tag),
         release.to_string().into_bytes(),
     );
-    let pointer_assets = match &fixture.pointer {
-        Pointer::To(text) => {
-            routes.insert("/download/box-tag.txt".to_owned(), format!("{text}\n").into_bytes());
-            vec![serde_json::json!({
-                "name": "box-tag.txt",
-                "browser_download_url": format!("{base}/download/box-tag.txt"),
-            })]
+    if fixture.list {
+        let mut all = vec![release];
+        for tag in &fixture.others {
+            all.push(serde_json::json!({ "tag_name": tag, "assets": [] }));
         }
-        Pointer::NoFile => Vec::new(),
-        Pointer::NoRelease => Vec::new(),
-    };
-    if !matches!(fixture.pointer, Pointer::NoRelease) {
         routes.insert(
-            "/repos/baler-dev/baler/releases/tags/box-current".to_owned(),
-            serde_json::json!({ "tag_name": "box-current", "assets": pointer_assets })
-                .to_string()
-                .into_bytes(),
+            "/repos/baler-dev/baler/releases?per_page=100&page=1".to_owned(),
+            serde_json::Value::Array(all).to_string().into_bytes(),
         );
     }
 
@@ -481,69 +466,39 @@ fn a_tag_that_could_change_the_url_is_refused_before_any_request() {
 }
 
 #[test]
-fn install_follows_the_box_current_release_to_the_default_build() {
-    let lib = Scratch::new("pointer");
+fn install_takes_the_release_with_the_highest_version() {
+    let lib = Scratch::new("highest");
     let mut fixture = Fixture::good();
-    fixture.tag = "box-v9.9.9".to_owned();
-    fixture.pointer = Pointer::To("box-v9.9.9".to_owned());
+    fixture.tag = "box-v1.2.3.261119.1".to_owned();
+    fixture.others = ["box-v1.2.3.261119", "box-v1.2.3.99", "box-v1.2.3.261118.2", "v99.0.0", "box-vnext"]
+        .map(str::to_owned)
+        .to_vec();
     let api = serve(fixture);
 
     let run = baler(lib.path(), &api).args(["box", "install"]).assert().success();
-    assert!(stdout_of(&run).contains("from release v9.9.9"));
+    assert!(stdout_of(&run).contains("from release box-v1.2.3.261119.1"));
 }
 
 #[test]
-fn install_without_a_box_current_release_asks_for_a_tag() {
-    let lib = Scratch::new("no-pointer");
+fn install_without_a_box_release_asks_for_a_tag() {
+    let lib = Scratch::new("no-box-release");
     let mut fixture = Fixture::good();
-    fixture.pointer = Pointer::NoRelease;
+    fixture.tag = "v0.3.2".to_owned();
+    fixture.others = vec!["v0.3.1".to_owned()];
     let api = serve(fixture);
 
     let run = baler(lib.path(), &api).args(["box", "install"]).assert().failure();
     let text = stderr_of(&run);
-    assert!(text.contains("box-current"), "stderr was:\n{text}");
+    assert!(text.contains("box-v<version>"), "stderr was:\n{text}");
     assert!(text.contains("--tag"), "stderr was:\n{text}");
     assert!(!lib.path().join("box").exists());
 }
 
 #[test]
-fn install_with_a_box_current_that_has_no_tag_file_says_so() {
-    let lib = Scratch::new("no-tag-file");
-    let mut fixture = Fixture::good();
-    fixture.pointer = Pointer::NoFile;
-    let api = serve(fixture);
-
-    let run = baler(lib.path(), &api).args(["box", "install"]).assert().failure();
-    assert!(stderr_of(&run).contains("box-tag.txt"));
-}
-
-#[test]
-fn install_with_a_box_current_that_holds_no_tag_refuses_it() {
-    let lib = Scratch::new("bad-tag");
-    let mut fixture = Fixture::good();
-    fixture.pointer = Pointer::To("v1/../x".to_owned());
-    let api = serve(fixture);
-
-    let run = baler(lib.path(), &api).args(["box", "install"]).assert().failure();
-    assert!(stderr_of(&run).contains("is not usable"));
-}
-
-#[test]
-fn install_with_a_box_current_that_names_a_missing_release_says_which() {
-    let lib = Scratch::new("missing-target");
-    let mut fixture = Fixture::good();
-    fixture.pointer = Pointer::To("box-v8.8.8".to_owned());
-    let api = serve(fixture);
-
-    let run = baler(lib.path(), &api).args(["box", "install"]).assert().failure();
-    assert!(stderr_of(&run).contains("no release tagged 'box-v8.8.8'"));
-}
-
-#[test]
-fn install_with_a_tag_does_not_read_box_current() {
+fn install_with_a_tag_does_not_list_the_releases() {
     let lib = Scratch::new("tag-only");
     let mut fixture = Fixture::good();
-    fixture.pointer = Pointer::NoRelease;
+    fixture.list = false;
     let api = serve(fixture);
 
     baler(lib.path(), &api)
