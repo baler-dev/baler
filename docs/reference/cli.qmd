@@ -216,7 +216,7 @@ baler box status [--check]
 
 | Flag | What it does |
 |---|---|
-| `--tag <tag>` | Takes `{box}` from the release with this tag. Without it, the `{box}` build named by the `box-current` release is used. |
+| `--tag <tag>` | Takes `{box}` from the release with this tag. Without it, the `{box}` release with the highest version is used. |
 | `--force` | Replaces a `{box}` that is not the baler build, or a `box` directory that is not an R package, and installs again even when the installed build is already current. |
 
 What else to expect:

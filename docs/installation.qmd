@@ -120,7 +120,7 @@ The full name is `box_<version>_R<major.minor>_<platform>`, for example `box_<ve
 
 The `{box}` builds have a release of their own, `box-v<version>`. A new one is made when the version of the fork changes, and that is checked every 6 hours. A change to the fork that keeps its version does not build again. To add the builds for a newer R version to a release, run the `Refresh box` workflow from the Actions tab with `force` ticked. Releases up to v0.3.2 keep the builds they have.
 
-When you give no `--tag`, `baler box install` takes the build named in `box-tag.txt` on the `box-current` release. A new build is not used until the `Promote box` workflow points `box-current` at it, so a version that is built but not tried yet is never installed by accident.
+When you give no `--tag`, `baler box install` takes the `{box}` release with the highest version, so it is always the build of the version in the fork's `DESCRIPTION`. Only the releases named `box-v<version>` count, and the version is compared one integer at a time.
 
 ### Building it yourself
 
