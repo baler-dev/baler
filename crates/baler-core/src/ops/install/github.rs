@@ -6,26 +6,11 @@ use tempfile::TempDir;
 use ::tar::Archive as TarArchive;
 use crate::baler_toml::{BalerToml, ModuleSource};
 use crate::lockfile;
+#[cfg(feature = "network")]
+use crate::repo::{Host, Repo};
 use crate::ops::module_graph::ModuleFetcher;
 
 use super::archive::install_from_tar;
-
-/// Parses a bare GitHub repo URL (`https://github.com/user/repo`,
-/// trailing slash or `.git` suffix tolerated) into (user, repo).
-fn parse_github_repo_url(url: &str) -> Result<(String, String)> {
-    let rest = url
-        .strip_prefix("https://github.com/")
-        .or_else(|| url.strip_prefix("http://github.com/"))
-        .ok_or_else(|| anyhow::anyhow!("--git expects a github.com URL, got '{url}'"))?;
-    let rest = rest.trim_end_matches('/').trim_end_matches(".git");
-    let mut parts = rest.splitn(2, '/');
-    let user = parts.next().filter(|s| !s.is_empty());
-    let repo = parts.next().filter(|s| !s.is_empty());
-    match (user, repo) {
-        (Some(u), Some(r)) => Ok((u.to_owned(), r.to_owned())),
-        _ => bail!("--git expects https://github.com/user/repo, got '{url}'"),
-    }
-}
 
 /// GitHub's tarball endpoint for a repo, at `git_ref` if given, else
 /// the default branch. Shared by `--git` installs and by
@@ -38,13 +23,25 @@ fn github_tarball_url(user: &str, repo: &str, git_ref: Option<&str>) -> String {
     }
 }
 
+/// The archive to download for a repository, from whichever host it is on.
+#[cfg(feature = "network")]
+fn tarball_url(repo: &Repo, git_ref: Option<&str>) -> String {
+    match repo.host {
+        Host::GitHub => {
+            let (user, name) = repo.path.split_once('/').expect("a GitHub path has an owner and a repo");
+            github_tarball_url(user, name, git_ref)
+        }
+        Host::GitLab => super::gitlab::tarball_url(repo, git_ref),
+    }
+}
+
 #[cfg(feature = "network")]
 pub(super) fn install_from_github(url: &str, module_dir: Option<&str>, git_ref: Option<&str>, install_deps: bool, extras: bool) -> Result<()> {
-    let (user, repo) = parse_github_repo_url(url)?;
-    let tarball_url = github_tarball_url(&user, &repo, git_ref);
+    let repo = Repo::parse(url)?;
+    let tarball_url = tarball_url(&repo, git_ref);
     match git_ref {
-        Some(r) => println!("Fetching {}/{}@{}...", user, repo, r),
-        None => println!("Fetching {}/{} (default branch)...", user, repo),
+        Some(r) => println!("Fetching {}@{}...", repo.path, r),
+        None => println!("Fetching {} (default branch)...", repo.path),
     }
     fetch_and_install(&tarball_url, module_dir, install_deps, extras)
 }
@@ -52,7 +49,7 @@ pub(super) fn install_from_github(url: &str, module_dir: Option<&str>, git_ref: 
 #[cfg(not(feature = "network"))]
 pub(super) fn install_from_github(_url: &str, _module_dir: Option<&str>, _git_ref: Option<&str>, _install_deps: bool, _extras: bool) -> Result<()> {
     bail!(
-        "GitHub install requires the 'network' feature.\n\
+        "Installing from a repository requires the 'network' feature.\n\
          Rebuild with: cargo build --features network"
     )
 }
@@ -142,7 +139,7 @@ fn fetch_and_install(url: &str, module_dir: Option<&str>, install_deps: bool, ex
 
 /// The real ModuleFetcher used by resolve_transitive() outside of
 /// tests, for `[dependencies.baler]` entries with a `git` or `url`
-/// key. `git` only understands github.com URLs today, same as
+/// key. `git` understands github.com and gitlab.com URLs, same as
 /// `baler install --git`.
 #[cfg(feature = "network")]
 pub struct GitHubFetcher;
@@ -158,8 +155,8 @@ impl ModuleFetcher for GitHubFetcher {
 
         match source {
             ModuleSource::Git { url, git_ref, module_dir } => {
-                let (user, repo) = parse_github_repo_url(url)?;
-                let tarball_url = github_tarball_url(&user, &repo, git_ref.as_deref());
+                let repo = Repo::parse(url)?;
+                let tarball_url = tarball_url(&repo, git_ref.as_deref());
 
                 let tarball_path = tmp.path().join("repo.tar.gz");
                 download_file(&tarball_url, &tarball_path)
@@ -231,13 +228,16 @@ fn download_file(url: &str, dest: &PathBuf) -> Result<()> {
     let mut request = reqwest::blocking::Client::new()
         .get(url)
         .header("User-Agent", "baler");
-    // Only GitHub's API gets the token, never an arbitrary `--url` host.
-    let has_token = match crate::cran::client::git::token_for(url) {
-        Some(token) => {
-            request = request.bearer_auth(token);
-            true
-        }
-        None => false,
+    // Only GitHub's and GitLab's own APIs get a token, never an arbitrary
+    // `--url` host.
+    let has_token = if let Some(token) = crate::cran::client::git::token_for(url) {
+        request = request.bearer_auth(token);
+        true
+    } else if let Some(token) = super::gitlab::token_for(url) {
+        request = request.header("PRIVATE-TOKEN", token);
+        true
+    } else {
+        false
     };
     let response = request
         .send()
@@ -254,6 +254,18 @@ fn download_file(url: &str, dest: &PathBuf) -> Result<()> {
                 403 | 429 if !has_token => bail!(
                     "GitHub refused {url} (HTTP {status}), most likely its rate limit for \
                      anonymous requests. Set GITHUB_TOKEN (or GH_TOKEN) to raise it."
+                ),
+                _ => {}
+            }
+        }
+        if super::gitlab::is_api_url(url) {
+            match status.as_u16() {
+                404 if !has_token => bail!(
+                    "{url} was not found. Check the project and the ref, and set \
+                     GITLAB_TOKEN if the project is private."
+                ),
+                401 | 403 if !has_token => bail!(
+                    "GitLab refused {url} (HTTP {status}). Set GITLAB_TOKEN if the project is private."
                 ),
                 _ => {}
             }
