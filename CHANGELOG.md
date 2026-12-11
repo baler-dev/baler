@@ -2,6 +2,8 @@
 
 # Development version
 
+# v0.4.0
+
 ## What's new
 
 -  `BALER_HOME` sets the root, as `lib` does in the config file. `BALER_LIB` names the modules folder itself, which is what `{box}` reads, and `baler config lib` generates it as `<lib>/.baler/modules` (#35).
