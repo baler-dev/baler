@@ -4,9 +4,17 @@
 
 ## What's new
 
--  `BALER_HOME` will set the root, as `lib` does in the config file. `BALER_LIB` names the modules folder itself, which is what `{box}` reads, and `baler config lib` generates it as `<lib>/.baler/modules` (#35).
+-  `BALER_HOME` sets the root, as `lib` does in the config file. `BALER_LIB` names the modules folder itself, which is what `{box}` reads, and `baler config lib` generates it as `<lib>/.baler/modules` (#35).
 
-    -  A `BALER_LIB` you set by hand keeps working as the modules folder. 
+    -  A `BALER_LIB` you set by hand keeps working as the modules folder.
+
+-  The pre-built `{box}` has a release of its own, `box-v<version>`, and a `{baler}` release no longer builds it, so a release never waits for a `{box}` build. A new one is made when the version in the fork's `DESCRIPTION` changes, which is checked every 6 hours (#37).
+
+    -  Releases up to v0.3.2 keep the builds they have.
+
+-  `baler box install` takes the `{box}` release with the highest version, so it is the build of the version in the fork. The versions are compared one integer at a time, so `1.2.3.261119.1` is above `1.2.3.261119`. `--tag <tag>` takes `{box}` from another release (#40).
+
+-  `--git`, and `git = "..."` in `baler.toml`, take a short form instead of the full URL: `gh:owner/repo` for GitHub and `gl:group/project` for gitlab.com. The full URL still works. A private GitLab repository is read with `GITLAB_TOKEN` (#38).
 
 ## Fixes
 
