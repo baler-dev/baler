@@ -6,7 +6,7 @@ This walkthrough builds, bundles, and installs a small module from nothing, then
 
 ## 1. Scaffold a module
 
-By default, `baler init <module-name>` scaffolds the module project containing the pure R codes as the source. Normally, this is how it looks like after the pre-construction of the module:
+By default, `baler init <module-name>` initializes and scaffolds the module project containing the pure R codes as the source. Normally, this is how it looks like after the pre-construction of the module:
 
 ```
 <module-name>-proj/
@@ -24,15 +24,15 @@ Let's try it with `{rmod}` for example:
 baler init rmod
 ```
 
-This creates `rmod-proj/` (the default directory name is `<name>-proj`). If you don't want the `-proj` prefix, then override it with `--dir-name`. 
+This creates `rmod-proj/`^[the default directory name is `<name>-proj`] on the current directory you are in. If you don't want the `-proj` prefix, then override it with `--dir-name`. 
 
-The generated `baler.toml` starts out mostly skeletal — some were pre-filled, and you can edit them once you started making a package. Fill the empty parameters or modify the pre-filled values, e.g. `description`, `authors`, `license`, and any entries under `[dependencies]` or `[dependencies.baler]` your module needs. See the [baler.toml reference](reference/baler-toml.qmd) for the full schema.
+The generated `baler.toml` starts out mostly skeletal — some were pre-filled, and you can edit them once you started making a package. Fill the empty parameters or modify the pre-filled values, e.g. `description`, `authors`, `license`, and any entries under `[dependencies]` or `[dependencies.baler]` your module needs. See the [`baler.toml` reference](reference/baler-toml.qmd) for the full schema.
 
-The source directory (`rmod/`) is named after the module by default. If you'd rather use a different directory name, set `src` in `baler.toml` (see [Module Structure](reference/module-structure.qmd)).
+The source directory (`rmod/`) is named after the `box-bale` module name by default. If you'd rather use a different directory name, set `src` in `baler.toml`^[see [Module Structure](reference/module-structure.qmd)].
 
 ## 2. Write the module
 
-Everything under `rmod/` is just a typical R code. `{box}` provides Python-like approach for composability of the module. If there's `__init__.py`, there's also `__init__.r` that serves as the entry point, the module-level equivalent of `NAMESPACE` but better. Here's what it looks like under `__init__.r` 
+Everything under `rmod/` is just a typical R code. `{box}` provides Python-like approach for composability of the module. If there's `__init__.py`, there's also `__init__.r` that serves as the entry point, the module-level equivalent of native R package's `NAMESPACE` but better. Here's what it usually looks like under `__init__.r`: 
 
 ``` r
 #' @export
@@ -42,13 +42,13 @@ box::use(
 )
 ```
 
-Now, if you plan to attach the namespace under `{rmod}` module after installing this module, you can attach it according to the following:
+Now, if you plan to attach the namespace under `{rmod}` module after installing this module, you can directly import/attach it according to the following:
 
 ``` r
 box::use(
     rmod, 
     rmod[add, hello_world], 
-    # You can attach the submodule under rmod through ff
+    # You can attach the submodules under rmod through ff
     rmod/add, 
     rmod/hello, 
 )
@@ -56,10 +56,10 @@ box::use(
 
 ## 3. Packaging/Bundling
 
-This step is similar to `R CMD build` command or `devtools::build()`, so this would be more familiar to do. The step to package the `{box}` module with `{baler}` is simple, so start from the project root:
+This step is similar to `R CMD build` command or `devtools::build()`, so this would be more familiar for you to do. The step to package the written `box-bale` module is simple, so start from the project root:
 
 ``` bash
-baler bundle .
+baler bundle
 #> Bundled 'rmod' (0.1.0) -> /path/to/rmod_0.1.0.tar.gz
 ```
 
@@ -96,7 +96,7 @@ Dependencies:
     dplyr (*)
 ```
 
-By default, R package dependencies are only *planned*, not installed. To install the main package dependencies, pass `--install-deps` to actually fetch and install them from CRAN (the default repo):
+By default, R package dependencies are only *planned*, not installed. To install the main package dependencies, pass `-i`/`--install-deps` to actually fetch and install them from CRAN, the default repo,:
 
 ``` bash
 baler install --path ./rmod_0.1.0.tar.gz --install-deps
@@ -108,19 +108,19 @@ Say where a module comes from with `--path`, `--git` or `--url`. A bare name suc
 
 ## 5. Lock dependencies (optional)
 
-Resolving `[dependencies]` against CRAN can settle on a different version each time you install — a new release published upstream, a different mirror, and so on. To pin what baler resolved so a later install reproduces it exactly, write a lock file:
+Resolving `[dependencies]` against CRAN can settle on a different version each time you install — a new release published upstream, a different mirror, and so on. To pin what `{baler}` resolved so a later install reproduces it exactly, write a lock file:
 
 ``` bash
-baler lock .
+baler lock
 ```
 
-This writes `baler.lock` next to `baler.toml`, listing every resolved package with its exact version and repo. Commit it alongside your module so anyone else installing it gets the same versions.
+This writes `baler.lock` next to `baler.toml`, and will list every resolved dependencies along with their exact version and repo. If you version controlled it with Git, you can commit it alongside your module so anyone else installing it gets the same versions. Additionally, with `--update`:
 
 ``` bash
 baler lock . --update
 ```
 
-`--update` ignores any existing lock and re-resolves everything fresh. You'll use it when you want to deliberately pick up newer versions rather than stay pinned.
+Here, passing this flag ignores any existing lock and re-resolves everything fresh. You'll use it when you want to deliberately pick up newer versions rather than stay pinned.
 
 Once a lock exists, later installs use it automatically: any package the lock pins installs at that exact version instead of being re-resolved, while anything not in the lock (e.g. a dependency you just added) still resolves fresh.
 
