@@ -42,7 +42,7 @@ You must follow the preferred style, including AI agents must follow these:
 
 The `{box}` modules branded by `{baler}` is called `box-bale` modules. The nane is provisional, and requested to not invent another name, yet. When you refer an R package, always place curly braces inside backticks, e.g. `{box}` and `{dplyr}`. On the other hand, Rust crates take backticks only. Mimimize the word "result" in prose when a more specific noun exists. Use sentence case for headings.
 
-When you describe the name items in bullet form, use `-` not `*`, then followed by two spaces. For the nested lists, it is advised to use 4 spaces. When you write a code inside a code block, it is three backticks then put a space between it and then the name of the language, so write it as follows ``` r. For a change users will notice, add one entry per feature under `# Development version` in `CHANGELOG.md`, once the feature is complete. Group it under `## What's new` or `## Fixes`, and end with the pull request number, such as (#35).
+When you describe the name items in bullet form, use `-` not `*`, then followed by two spaces. For the nested lists, it is advised to use 4 spaces. When you write a code inside a code block, it is three backticks then put a space between it and then the name of the language, so write it as follows ``` r. For a change users will notice, add one entry per feature under `# Development version` in `CHANGELOG.md`, once the feature is complete. Headings are optional, so use what suits the release. If there is a pull request, refer to it, such as (#35).
 
 ## Docs
 
