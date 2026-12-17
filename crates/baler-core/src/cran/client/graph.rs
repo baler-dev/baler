@@ -97,14 +97,19 @@ pub(super) fn resolve_all_with(
         .filter(|(name, _)| !is_base_package(name))
         .collect();
 
-    // What the lock fixes (install only) and what is left for the solver.
-    let mut fixed: BTreeMap<String, Version> = BTreeMap::new();
-    let mut roots: BTreeMap<String, String> = BTreeMap::new();
     // The source each requested package is looked up at. As declared, except
     // that a GitHub package whose lock entry is still valid keeps its locked
     // commit, so neither `baler lock` nor an install moves it.
     let mut sources_of: HashMap<String, String> = HashMap::new();
+    for (name, pkg) in &wanted {
+        let pinned = seed.get(name.as_str()).and_then(|(_, locked)| pinned_source(&pkg.repo, locked));
+        sources_of.insert((*name).clone(), pinned.unwrap_or_else(|| pkg.repo.clone()));
+    }
+    let mut universe = CranUniverse::new(sources, sources_of.clone(), Default::default());
 
+    // What the lock fixes (install only) and what is left for the solver.
+    let mut fixed: BTreeMap<String, Ver> = BTreeMap::new();
+    let mut roots: BTreeMap<String, String> = BTreeMap::new();
     for (name, pkg) in &wanted {
         let repo = &pkg.repo;
         let spec = &pkg.version_spec;
@@ -112,7 +117,6 @@ pub(super) fn resolve_all_with(
             Some(l) => l.locked_version(name)?,
             None => None,
         };
-        sources_of.insert((*name).clone(), repo.clone());
         let Some((version, locked_repo)) = locked else {
             roots.insert((*name).clone(), spec.clone());
             continue;
@@ -134,12 +138,9 @@ pub(super) fn resolve_all_with(
             );
         }
 
-        if let Some(pinned) = pinned_source(repo, &locked_repo) {
-            sources_of.insert((*name).clone(), pinned);
-        }
-
         let required = requested_req(name, spec)?;
-        if !required.matches(&pin_ver(name, &version)?) {
+        let pinned = universe.published(name, &pin_ver(name, &version)?)?;
+        if !required.matches(&pinned) {
             if relock {
                 println!(
                     " [relock] '{name}' is pinned to {version}, but baler.toml now \
@@ -158,11 +159,11 @@ pub(super) fn resolve_all_with(
         if relock {
             roots.insert((*name).clone(), spec.clone());
         } else {
-            fixed.insert((*name).clone(), version);
+            fixed.insert((*name).clone(), pinned);
         }
     }
 
-    let universe = CranUniverse::new(sources, sources_of.clone(), fixed.keys().cloned().collect());
+    universe.set_leaves(fixed.keys().cloned().collect());
 
     let mut requested: Vec<(Node, VerReq)> = Vec::new();
     for (name, spec) in &roots {
@@ -179,9 +180,8 @@ pub(super) fn resolve_all_with(
         }
         requested.push((node, requested_req(name, spec)?));
     }
-    for (name, version) in &fixed {
-        let pinned = pin_ver(name, version)?;
-        requested.push((Node::Cran(name.clone()), VerReq::exactly(&pinned)));
+    for (name, pinned) in &fixed {
+        requested.push((Node::Cran(name.clone()), VerReq::exactly(pinned)));
     }
     if requested.is_empty() {
         return Ok(Vec::new());
@@ -190,7 +190,8 @@ pub(super) fn resolve_all_with(
     let mut preferred = Preferred::new();
     for (name, (version, repo)) in &seed {
         if universe.repo_of(name)?.as_deref() == Some(repo.as_str()) {
-            preferred.insert(Node::Cran(name.clone()), pin_ver(name, version)?);
+            let pinned = universe.published(name, &pin_ver(name, version)?)?;
+            preferred.insert(Node::Cran(name.clone()), pinned);
         }
     }
 
