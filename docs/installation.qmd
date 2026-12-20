@@ -36,7 +36,7 @@ On Linux and macOS, setting `BALER_VERSION` (for example `BALER_VERSION=v0.1.0`)
 
 ## Building from source
 
-`{baler}` is a CLI tool built in Rust, so it requires the stable Rust toolchain (`rustc`, `cargo`). Once you managed to add the Rust toolchain, install `{baler}` from scratch via following command: 
+`{baler}` is a CLI tool built in Rust, so it requires the stable Rust toolchain (`rustc`, `cargo`). Once you managed to add the Rust toolchain, install `{baler}` from scratch via following command:
 
 ``` bash
 cargo install --git https://github.com/baler-dev/baler
@@ -50,7 +50,7 @@ The `baler` binary is built with the `network` feature of `baler-core` already o
 baler --version
 ```
 
-## The `{box}` fork
+## The `{box}` fork {#the-box-fork}
 
 `box-bale` modules are loaded through `{box}`, but the patches that make `box::use()` find `{baler}`'s install location aren't in upstream `{box}` yet. Until they land, use the [patched fork](https://github.com/joshuamarie/box/tree/feature/baler-support).
 
@@ -64,12 +64,12 @@ baler box install
 
 It picks the file made for your R version and platform from the default `{box}` release, checks it against its published SHA-256, and installs it into your R library. That is the first of `BALER_R_LIB`, `R_LIBS_USER` and R's own first library path, the same one `baler install --install-deps` uses. No compiler is needed, and `R CMD INSTALL` is not run.
 
--   A `{box}` that is already the baler build and already current is left alone, and `--force` installs it again.
--   An upstream `{box}` in that library is not replaced unless you pass `--force`, because installing the fork replaces it. To keep both, point `BALER_R_LIB` at another library.
--   `--tag <tag>` takes `{box}` from another release instead. It has to carry a `box-binaries.tar.gz`, which the `box-v` releases do, and so do the `{baler}` releases from v0.3.0 to v0.3.2.
--   If the release has no build for your R version, the error lists the R versions it does have and prints the command to build the fork from source. It never starts a compile on its own.
--   On Windows, close R sessions that have `{box}` loaded first, since Windows does not let a loaded library be replaced.
--   Requests to GitHub send `GITHUB_TOKEN` (or `GH_TOKEN`) when one is set, which helps on CI where anonymous requests are rate limited.
+- A `{box}` that is already the baler build and already current is left alone, and `--force` installs it again.
+- An upstream `{box}` in that library is not replaced unless you pass `--force`, because installing the fork replaces it. To keep both, point `BALER_R_LIB` at another library.
+- `--tag <tag>` takes `{box}` from another release instead. It has to carry a `box-binaries.tar.gz`, which the `box-v` releases do, and so do the `{baler}` releases from v0.3.0 to v0.3.2.
+- If the release has no build for your R version, the error lists the R versions it does have and prints the command to build the fork from source. It never starts a compile on its own.
+- On Windows, close R sessions that have `{box}` loaded first, since Windows does not let a loaded library be replaced.
+- Requests to GitHub send `GITHUB_TOKEN` (or `GH_TOKEN`) when one is set, which helps on CI where anonymous requests are rate limited.
 
 Check what is installed with:
 
@@ -96,13 +96,13 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/bal
 
 Pick the file for your platform:
 
-| Platform | The file name ends with |
-|---|---|
-| Linux (Intel or AMD) | `_linux-x86_64.tar.gz` |
-| Linux (ARM) | `_linux-aarch64.tar.gz` |
-| macOS (Apple silicon) | `_macos-aarch64.tgz` |
-| macOS (Intel) | `_macos-x86_64.tgz` |
-| Windows | `_windows-x86_64.zip` |
+| Platform              | The file name ends with |
+|-----------------------|-------------------------|
+| Linux (Intel or AMD)  | `_linux-x86_64.tar.gz`  |
+| Linux (ARM)           | `_linux-aarch64.tar.gz` |
+| macOS (Apple silicon) | `_macos-aarch64.tgz`    |
+| macOS (Intel)         | `_macos-x86_64.tgz`     |
+| Windows               | `_windows-x86_64.zip`   |
 
 The full name is `box_<version>_R<major.minor>_<platform>`, for example `box_<version>_R4.5_linux-x86_64.tar.gz`. It has to match your R version, so check your R version by running `R.version$version.string` in R or run `R --version` and look at the first two numbers (4.5.2 means `R4.5`).
 
@@ -112,26 +112,39 @@ The full name is `box_<version>_R<major.minor>_<platform>`, for example `box_<ve
 
 3.  Unpack the bundle with `tar -xzf box-binaries.tar.gz`, then rename the file for your platform and R version to `box_<version>.<extension>`, such as `box_<version>.tar.gz`. R reads the package name and version from the file name, and a longer name makes the install fail on some platforms.
 
-4.  Install it:
+4.  Install it via:
 
-    ``` bash
-    R CMD INSTALL box_<version>.tar.gz
-    ```
+    i.  Command line
 
-The `{box}` builds have a release of their own, `box-v<version>`. A new one is made when the version of the fork changes, and that is checked every 6 hours. A change to the fork that keeps its version does not build again. To add the builds for a newer R version to a release, run the `Refresh box` workflow from the Actions tab with `force` ticked. Releases up to v0.3.2 keep the builds they have.
+        ``` bash
+        R CMD INSTALL box_<version>.tar.gz
+        ```
+
+    ii. In your following R console
+
+        ``` r
+        install.packages(
+            "box_<version>.tar.gz", 
+            repos = NULL, 
+            type = "source"
+        )
+        ```
+
+The `{box}` builds have a release of their own, `box-v<version>`. A new one is made when the version of the fork changes, and that is checked every 6 hours. A change to the fork that keeps its version does not build again.^[To add the builds for a newer R version to a release, the maintainer of the repo will run the `Refresh box` CI workflow from the Actions tab with `force` ticked. Releases up to v0.3.2 keep the builds they have.]
 
 When you give no `--tag`, `baler box install` takes the `{box}` release with the highest version, so it is always the build of the version in the fork's `DESCRIPTION`. Only the releases named `box-v<version>` count, and the version is compared one integer at a time.
 
-### Building it yourself
+### Building it yourself {#building-it-yourself}
 
-If there is no file for your platform or R version, for example right after a new R release, compile the fork instead. 
+If there is no file for your platform or R version, for example right after a new R release, compile the fork instead.
 
 ``` r
 # install.packages('pak')
 # This needs compilation
+# So few requirements are need (e.g. Rtools)
 pak::pak("joshuamarie/box@feature/baler-support")
 ```
 
-## What's more? 
+## What's more?
 
 Next: [Get Started](getting-started.qmd) walks through initializing, bundling, and installing a module end to end.
