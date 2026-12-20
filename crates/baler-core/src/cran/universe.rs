@@ -162,6 +162,38 @@ impl<'a> CranUniverse<'a> {
         Ok(listed)
     }
 
+    /// Holds these packages where the lock put them: the solver is told they
+    /// have no dependencies, as with `leaves` in `new`.
+    pub fn set_leaves(&mut self, leaves: HashSet<String>) {
+        self.leaves = leaves;
+    }
+
+    /// The published version a lock pin stands for. The lock stores `semver`,
+    /// which pads `1.0` to `1.0.0`, and R treats those as two versions. A
+    /// release spelled exactly like the pin wins over one that only matches
+    /// after padding. A pin that matches no release is returned unchanged.
+    pub fn published(&self, name: &str, pin: &Ver) -> Result<Ver> {
+        // Only an `x.y.0` pin can stand for a two-part release.
+        if !matches!(pin.parts(), [_, _, 0]) {
+            return Ok(pin.clone());
+        }
+        let Some(repo) = self.repo_of(name)? else {
+            return Ok(pin.clone());
+        };
+        let padded = pin.to_semver();
+        let index = self.index_of(&repo)?;
+        let current = index.get(name).map(|record| record.version.ver());
+        if let Some(current) = current.filter(|ver| ver.to_semver() == padded) {
+            return Ok(current.clone());
+        }
+        let archived = self.archived_releases(&repo, name)?;
+        let found = archived
+            .iter()
+            .find(|release| release.ver() == pin)
+            .or_else(|| archived.iter().find(|release| release.ver().to_semver() == padded));
+        Ok(found.map_or_else(|| pin.clone(), |release| release.ver().clone()))
+    }
+
     /// The release of `name` with this version, spelled the way the
     /// repository publishes it (`0.3-1`, not `0.3.1`), and the repository it
     /// comes from. This is what turns a version read from a lock, which may

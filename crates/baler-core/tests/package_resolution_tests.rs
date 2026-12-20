@@ -258,3 +258,49 @@ fn an_unreadable_manifest_constraint_names_the_package() {
     let error = net.run(&[("cli", ">= banana", CRAN)], None, false).err().unwrap();
     assert!(message(&error).contains("'cli'"));
 }
+
+// ---- >v0.4.0
+
+#[test]
+fn a_padded_pin_installs_the_two_part_release() {
+    let net = Net::new().repo(CRAN, &[("a", "1.0", &[])]);
+    let lock = lock_of(&[("a", "1.0.0", CRAN)]);
+
+    let planned = net.run(&[("a", "*", CRAN)], Some(&lock), false).unwrap();
+
+    assert_eq!(summary(&planned), ["a 1.0"]);
+}
+
+#[test]
+fn a_padded_pin_installs_an_archived_two_part_release() {
+    let net = Net::new()
+        .repo(CRAN, &[("a", "2.0", &[])])
+        .archived(CRAN, "a", vec![("1.0", vec![])]);
+    let lock = lock_of(&[("a", "1.0.0", CRAN)]);
+
+    let planned = net.run(&[("a", "<2", CRAN)], Some(&lock), false).unwrap();
+
+    assert_eq!(summary(&planned), ["a 1.0"]);
+}
+
+#[test]
+fn relocking_keeps_a_padded_transitive_pin() {
+    let net = Net::new()
+        .repo(CRAN, &[("a", "2.0", &[]), ("b", "1.0.0", &[("a", "*")])])
+        .archived(CRAN, "a", vec![("1.0", vec![])]);
+    let lock = lock_of(&[("a", "1.0.0", CRAN), ("b", "1.0.0", CRAN)]);
+
+    let planned = net.run(&[("b", "*", CRAN)], Some(&lock), true).unwrap();
+
+    assert_eq!(summary(&planned), ["a 1.0", "b 1.0.0"]);
+}
+
+#[test]
+fn an_exact_two_part_requirement_accepts_its_padded_pin() {
+    let net = Net::new().repo(CRAN, &[("a", "1.0", &[])]);
+    let lock = lock_of(&[("a", "1.0.0", CRAN)]);
+
+    let planned = net.run(&[("a", "==1.0", CRAN)], Some(&lock), false).unwrap();
+
+    assert_eq!(summary(&planned), ["a 1.0"]);
+}
