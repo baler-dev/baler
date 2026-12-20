@@ -2,6 +2,10 @@
 
 # Development version
 
+## Fixes
+
+-  A lock that pins a package published with a two-part version, such as `1.0`, installs again. The lock stores it as `1.0.0`, and `{baler}` now matches that back to the published release. The lock format is unchanged.
+
 # v0.4.0
 
 ## What's new
