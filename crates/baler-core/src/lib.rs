@@ -7,12 +7,11 @@ pub mod paths;
 pub mod project_files;
 pub mod ops;
 pub mod repo;
-pub mod resolver;
 pub mod settings;
 pub mod user_env;
-pub mod ver;
 pub mod version;
 pub mod lockfile;
 
+pub use baler_resolver::{resolver, ver};
 pub use baler_toml::BalerToml;
 pub use paths::{resolve_install_dir, resolve_r_lib_dir};

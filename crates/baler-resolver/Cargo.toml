@@ -1,0 +1,13 @@
+[package]
+name = "baler-resolver"
+version.workspace = true
+edition.workspace = true
+description = "R package versions, repository indexes and the dependency solver for baler"
+
+[dependencies]
+anyhow.workspace = true
+semver.workspace = true
+flate2.workspace = true
+reqwest.workspace = true
+tar.workspace = true
+pubgrub = "0.3"

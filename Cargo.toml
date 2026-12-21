@@ -2,6 +2,7 @@
 members = [
     "crates/baler-cli",
     "crates/baler-core",
+    "crates/baler-resolver",
     "crates/native-code-handler",
     "xtask", 
 ]

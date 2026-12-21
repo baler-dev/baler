@@ -167,13 +167,13 @@ version = "0.4.0"
 dependencies = [
  "anyhow",
  "baler-native",
+ "baler-resolver",
  "chrono",
  "dirs",
  "flate2",
  "insta",
  "jsonschema",
  "pep440_rs",
- "pubgrub",
  "reqwest 0.12.28",
  "schemars",
  "semver",
@@ -198,6 +198,18 @@ dependencies = [
  "sha2",
  "tempfile",
  "walkdir",
+]
+
+[[package]]
+name = "baler-resolver"
+version = "0.4.0"
+dependencies = [
+ "anyhow",
+ "flate2",
+ "pubgrub",
+ "reqwest 0.12.28",
+ "semver",
+ "tar",
 ]
 
 [[package]]

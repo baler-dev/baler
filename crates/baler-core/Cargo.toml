@@ -26,8 +26,8 @@ tempfile.workspace = true
 semver.workspace = true
 schemars = { version = "0.8", optional = true }
 baler-native = { path = "../native-code-handler" }
+baler-resolver = { path = "../baler-resolver" }
 pep440_rs = "0.7"
-pubgrub = "0.3"
 spdx = "0.13.6"
 
 [dev-dependencies]
