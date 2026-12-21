@@ -148,12 +148,12 @@ When you plan to contribute `{baler}`'s dependency solver, here's the following 
 
 | Feature | File |
 |---|---|
-| Version and requirement types | `src/ver.rs` |
-| The solver and the `Universe` trait | `src/resolver.rs` |
-| Package indexes, archive, repository rule | `src/cran/universe.rs` |
-| Reading the CRAN index and archived `DESCRIPTION` files | `src/cran/packages.rs` |
-| Turning requests and the lock into a plan | `src/cran/client/graph.rs` |
+| Version and requirement types | `crates/baler-resolver/src/ver.rs` |
+| The solver and the `Universe` trait | `crates/baler-resolver/src/resolver.rs` |
+| Package indexes, archive, repository rule | `crates/baler-core/src/cran/universe.rs` |
+| Reading the CRAN index and archived `DESCRIPTION` files | `crates/baler-resolver/src/packages.rs` |
+| Turning requests and the lock into a plan | `crates/baler-core/src/cran/client/graph.rs` |
 
-Tests are in `tests/`: `ver_tests.rs`, `solver_tests.rs`, `cran_universe_tests.rs`, `cran_packages_tests.rs` and `package_resolution_tests.rs`. The last one runs the whole resolution against a pretend network through `plan_packages`, so none of them needs the internet.
+Tests are in each crate's `tests/` folder. `baler-resolver` has `ver_tests.rs`, `solver_tests.rs` and `packages_tests.rs`. `baler-core` has `cran_universe_tests.rs` and `package_resolution_tests.rs`. The last one runs the whole resolution against a pretend network through `plan_packages`, so none of them needs the internet.
 
 To resolve from somewhere other than CRAN, implement `Universe`: say what the newest version of a node is, which older ones exist, and what a given version depends on. To see how a resolved package is downloaded and installed, read [Dependency Resolution](dependency-resolution.qmd).

@@ -21,15 +21,12 @@ crates/
 │       ├── baler_toml/            # baler.toml schema + parsing, one file per table
 │       ├── lockfile.rs            # baler.lock schema, read/write
 │       ├── version.rs             # semver-based version requirements (module versions)
-│       ├── ver.rs                 # R-native package versions and requirements
-│       ├── resolver.rs            # PubGrub-based dependency solver
 │       ├── paths.rs               # install-dir / R-lib-dir resolution
 │       ├── installed.rs           # reads the install dir back: .dist-info folders, list, find
 │       ├── license.rs             # SPDX check of `license`, warnings for bundle
 │       ├── project_files.rs       # finds a project's license files and README
 │       ├── formats/               # tar.gz archive read/write
 │       ├── cran/                  # R package fetch, resolve, install
-│       │   ├── packages.rs        # PACKAGES.gz fetch + parse
 │       │   ├── universe.rs        # the CRAN side of the solver: repositories and Archive/ lookups
 │       │   ├── client.rs          # dependency resolution + install orchestration
 │       │   ├── client/            # graph.rs (resolution), download.rs (source installs), git.rs (GitHub packages)
@@ -39,6 +36,11 @@ crates/
 │           ├── resolve.rs, module_graph.rs, external_tools.rs
 │           ├── list.rs, show.rs   # text of `baler list` and `baler show`
 │           └── install.rs         # with install/: archive.rs, github.rs, native.rs
+├── baler-resolver/         # lib crate: how R packages are versioned and chosen
+│   └── src/
+│       ├── ver.rs                 # R-native package versions and requirements
+│       ├── resolver.rs            # PubGrub-based dependency solver
+│       └── packages.rs            # PACKAGES.gz fetch + parse
 └── native-code-handler/    # the `baler-native` package: compiled-code scaffolding and build
     └── src/
         ├── detect.rs      # locates native-code dirs inside a module's source tree
@@ -50,6 +52,8 @@ crates/
 ```
 
 `baler-cli` owns argument parsing and process exit codes. `baler-core` owns everything that could plausibly be reused by something other than the CLI, and the `network` feature flag lives on this crate. `baler-native` (the package in the `native-code-handler/` directory) owns everything to do with locating, scaffolding, and building a module's compiled code, independent of both the CLI and the packaging logic in `baler-core`.
+
+`baler-resolver` owns how R packages are versioned, found and chosen: R version requirements, the PubGrub-based solver, and fetching and parsing repository indexes. It knows nothing about `baler.toml`, `baler.lock`, modules or `{box}`. `baler-core` depends on it, never the other way round, and hands it what it needs, such as names, constraints and pins, as plain data. `baler-core` re-exports `ver`, `resolver` and `cran::packages`, so `baler_core::ver::Ver` and the like keep working.
 
 ## `baler box`
 
