@@ -40,7 +40,8 @@ crates/
 │   └── src/
 │       ├── ver.rs                 # R-native package versions and requirements
 │       ├── resolver.rs            # PubGrub-based dependency solver
-│       └── packages.rs            # PACKAGES.gz fetch + parse
+│       ├── packages.rs            # PACKAGES.gz fetch + parse
+│       └── usage.rs               # which packages a piece of R code uses
 └── native-code-handler/    # the `baler-native` package: compiled-code scaffolding and build
     └── src/
         ├── detect.rs      # locates native-code dirs inside a module's source tree
@@ -53,7 +54,7 @@ crates/
 
 `baler-cli` owns argument parsing and process exit codes. `baler-core` owns everything that could plausibly be reused by something other than the CLI, and the `network` feature flag lives on this crate. `baler-native` (the package in the `native-code-handler/` directory) owns everything to do with locating, scaffolding, and building a module's compiled code, independent of both the CLI and the packaging logic in `baler-core`.
 
-`baler-resolver` owns how R packages are versioned, found and chosen: R version requirements, the PubGrub-based solver, and fetching and parsing repository indexes. It knows nothing about `baler.toml`, `baler.lock`, modules or `{box}`. `baler-core` depends on it, never the other way round, and hands it what it needs, such as names, constraints and pins, as plain data. `baler-core` re-exports `ver`, `resolver` and `cran::packages`, so `baler_core::ver::Ver` and the like keep working.
+`baler-resolver` owns how R packages are versioned, found and chosen: R version requirements, the PubGrub-based solver, fetching and parsing repository indexes, and finding which packages a piece of R code uses. It knows nothing about `baler.toml`, `baler.lock` or modules, and never depends on `{box}`: it reads `box::use()` only to find package names. `baler-core` depends on it, never the other way round, and hands it what it needs, such as names, constraints and pins, as plain data. `baler-core` re-exports `ver`, `resolver` and `cran::packages`, so `baler_core::ver::Ver` and the like keep working.
 
 ## `baler box`
 
