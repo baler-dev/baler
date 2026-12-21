@@ -1,4 +1,4 @@
-use baler_core::ver::{Ver, VerReq};
+use baler_resolver::ver::{Ver, VerReq};
 use semver::Version;
 
 fn ver(text: &str) -> Ver {
