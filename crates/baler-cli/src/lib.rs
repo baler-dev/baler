@@ -14,6 +14,7 @@ use commands::{
     list::ListArgs,
     lock::LockArgs,
     remove::RemoveArgs,
+    scan::ScanArgs,
     show::ShowArgs,
 };
 
@@ -230,6 +231,20 @@ enum Commands {
         remove: bool,
     },
 
+    /// Find the R packages a module's source uses (`box::use(pkg)` and
+    /// `pkg::name`) that [dependencies] in baler.toml does not list. It asks
+    /// before adding them as "*", or adds them right away with --write.
+    /// Without a terminal and without --write, it only reports them and
+    /// exits with an error, so it can run in CI.
+    Scan {
+        /// Path to the project root (e.g. `.` or `./my-project`)
+        #[arg(default_value = ".")]
+        path: String,
+
+        #[arg(long, help = "Add the missing packages to [dependencies] without asking")]
+        write: bool,
+    },
+
     /// List the `box-bale` modules installed by baler: name, version, license and
     /// the R version each asks for. Give a PATTERN, --keyword or both to
     /// list only the modules that match.
@@ -394,6 +409,7 @@ pub fn run() {
         Commands::Lock { path, update, with_rver, check, remove } => {
             commands::lock::run(LockArgs { path, update, with_rver, remove, check })
         }
+        Commands::Scan { path, write } => commands::scan::run(ScanArgs { path, write }),
         Commands::List { pattern, keyword, names_only } => {
             commands::list::run(ListArgs { pattern, keyword, names_only })
         }
