@@ -1,4 +1,4 @@
-use baler_core::cran::packages::{
+use baler_resolver::packages::{
     description_deps, parse_archive_listing, parse_dcf, parse_dep_field, RVersion,
 };
 

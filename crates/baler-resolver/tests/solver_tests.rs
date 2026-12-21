@@ -2,8 +2,8 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{bail, Result};
-use baler_core::resolver::{dependency_order, solve, Node, Preferred, Solution, Universe};
-use baler_core::ver::{Ver, VerReq};
+use baler_resolver::resolver::{dependency_order, solve, Node, Preferred, Solution, Universe};
+use baler_resolver::ver::{Ver, VerReq};
 
 fn ver(text: &str) -> Ver {
     Ver::parse(text).unwrap()
