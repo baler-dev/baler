@@ -263,6 +263,25 @@ A bare positional argument is a registry name and is never treated as a path or 
 
 :::
 
+## Find missing dependencies {#scan}
+
+`baler scan`^[available in v0.5.0] reads a module's source and lists the R packages it uses that `[dependencies]` in `baler.toml` does not list. It reads `box::use(pkg)`, `box::use(pkg[a, b])`, and `pkg::name` or `pkg:::name`. The unnecessary parts namely comments and strings are ignored.
+
+``` bash
+baler scan [<path>] [--write]
+```
+
+| Argument | Description |
+|---|---|
+| `<path>` | The project's root directory. Defaults to `.`. |
+| `--write` | Add the missing packages to `[dependencies]` without asking. Each one is written as `"*"`, and the rest of `baler.toml` is left as it is. |
+
+`baler scan` asks before it makes modifications if `--write` is not passed. When there's no terminal, it won't and can't ask, it writes nothing, reports the packages and exits with an error, so it can run in CI. 
+
+::: {.callout-note}
+A package listed only under `[extras]` is still reported, since extras aren't loaded at runtime. Since `{box}` won't allow you to use `library()`, `require()`, and `source()`, those packages are not read.
+:::
+
 ## List and show installed modules {#list-and-show}
 
 `baler list` and `baler show` read what `{baler}` kept when it installed each module: the `baler.toml` in its `.dist-info` folder next to the module. They only read, so they are safe to run anywhere.

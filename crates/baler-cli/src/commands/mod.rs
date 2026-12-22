@@ -4,6 +4,7 @@ pub mod init;
 pub mod install;
 pub mod remove;
 pub mod lock;
+pub mod scan;
 pub mod compile;
 pub mod config;
 pub mod list;

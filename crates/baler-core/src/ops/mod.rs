@@ -6,6 +6,7 @@ pub mod list;
 pub mod show;
 pub mod resolve;
 pub mod lock;
+pub mod scan;
 pub mod module_graph;
 pub mod compile;
 pub mod external_tools;

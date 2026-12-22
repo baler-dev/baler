@@ -2,6 +2,10 @@
 
 # Development version
 
+## What's new
+
+-  `baler scan` lists the R packages a module's source uses that `[dependencies]` in `baler.toml` does not list. It asks before adding them as `"*"`, or adds them right away with `--write`. Without a terminal and without `--write`, it only reports them and fails, so it can run in CI.
+
 ## Fixes
 
 -  A lock that pins a package published with a two-part version, such as `1.0`, installs again. The lock stores it as `1.0.0`, and `{baler}` now matches that back to the published release. The lock format is unchanged.
