@@ -64,7 +64,7 @@ pak::pak("joshuamarie/box@feature/baler-support")
 
 ## Requirements
 
-The idea for distributable `{box}` modules is simple, really — you just need few requirements. Similar to Python and R packages, the usual structure of `box-bale` modules ALWAYS has the metadata file called `baler.toml`, an analogue of `DESCRIPTION` of R packages or `pyproject.toml` of Python packages. Then, the `__init__.r` file serves as an entry point of the main source (you don't need this on the submodules, unless you want to mark them as modules as well). You need this as it is similar to `NAMESPACE` from traditional CRAN-style packages.  
+The idea for distributable `{box}` modules is simple, really — you just need few requirements. Similar to Python and R packages, the usual structure of `box-bale` modules ALWAYS has the metadata file called `baler.toml`, an analogue of `DESCRIPTION` for R packages or `pyproject.toml` for Python packages. Then, the `__init__.r` file, placed under the main directory of the source folder, serves as an entry point of the main source, and it is needed for `{baler}`. You need this as it is similar to `NAMESPACE` from traditional CRAN-style packages. Take note that you don't literally need this on the submodules, unless you want to mark them as modules as well. 
 
 Here's an example structure of the module: 
 
@@ -86,7 +86,7 @@ And the structure can go deeper than this. If you know the structure of Python p
 
 ## CLI Usage: How it works
 
-`{baler}` has few commands that you need to know as a starter to manage the modules. 
+`{baler}` has few commands that you need to know as a starter to manage the modules. To know more about the commands in `{baler}` and their functionalities, simply go to the [CLI page](https://baler-dev.github.io/baler/reference/cli.html). 
 
 *Note: `<name-of-the-module>` is a placeholder. Please, apply a valid name.*
 
@@ -134,14 +134,23 @@ And the structure can go deeper than this. If you know the structure of Python p
 
     Like `baler bundle`, no need to pass especially `.`.
 
+<!-- *You already encountered `baler box install` at the installation section above, and technically it is not part of how `{baler}` works, it only brings one of the miscellaneous things* -->
+
 ## Using installed modules
 
-There are patches along the source code of `{box}`. This way, installed `box-bale` modules syncs with `{box}` R package, inheriting the whole semantics, including the syntax. The `box::use()` call automatically resolves the path where the installed `box-bale` modules belong.
+There are patches along the source code of the [forked version of `{box}`](https://github.com/joshuamarie/box/tree/feature/baler-support). This way, installed `box-bale` modules syncs with `{box}` R package, inheriting the whole semantics, including the syntax. The `box::use()` call automatically resolves the path where the installed `box-bale` modules belong.
 
-Try `{convert}` module, which belongs to `convert-proj` from the `examples/`: 
+Try `{convert}` module, which belongs to `convert-proj` from the `examples/`. First, install it by running 
+
+``` shell
+# The prefixed version is 
+# available in v0.4.0 and above
+`baler install --git gh:baler-dev/baler --module-dir examples/modules`
+```
+
+Then use it within R: 
 
 ``` r
-# baler install --git https://github.com/baler-dev/baler --module-dir examples/modules/convert-proj
 box::use(cv = convert)
 cv$mass$mass_conversion_table(1000)
 #>
