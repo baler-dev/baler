@@ -145,7 +145,7 @@ Try `{convert}` module, which belongs to `convert-proj` from the `examples/`. Fi
 ``` shell
 # The prefixed version is 
 # available in v0.4.0 and above
-`baler install --git gh:baler-dev/baler --module-dir examples/modules`
+baler install --git gh:baler-dev/baler --module-dir examples/modules
 ```
 
 Then use it within R: 
