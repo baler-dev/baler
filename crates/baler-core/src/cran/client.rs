@@ -31,7 +31,17 @@ pub fn resolve_packages(
     packages: &BTreeMap<String, ResolvedPackage>,
     lock: Option<&BalerLock>,
 ) -> Result<HashMap<String, (Version, String)>> {
-    let planned = resolve_all(packages, lock, true)?;
+    resolve_packages_with(packages, lock, &Sources::network())
+}
+
+/// `resolve_packages` with the repositories supplied by the caller, so
+/// several calls can share what one of them fetched.
+pub fn resolve_packages_with(
+    packages: &BTreeMap<String, ResolvedPackage>,
+    lock: Option<&BalerLock>,
+    sources: &Sources<'_>,
+) -> Result<HashMap<String, (Version, String)>> {
+    let planned = graph::resolve_all_with(packages, lock, true, sources)?;
     Ok(planned
         .into_iter()
         .map(|p| (p.name, (p.version.semver().clone(), p.repo)))
