@@ -10,6 +10,10 @@
 
 -  A lock that pins a package published with a two-part version, such as `1.0`, installs again. The lock stores it as `1.0.0`, and `{baler}` now matches that back to the published release. The lock format is unchanged.
 
+## Small enhancement
+
+-  `baler lock` downloads each package index, and each archive listing, once per run. A project with `[compiled-code.build_deps]` and `[extras]` used to download them once for each of the three sections, so it waited for three downloads of the same index. The "Fetching package index" and "searching the archive" lines now appear only when something is really downloaded.
+
 # v0.4.0
 
 ## What's new

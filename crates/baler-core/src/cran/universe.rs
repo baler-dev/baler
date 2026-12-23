@@ -44,19 +44,60 @@ pub struct Sources<'a> {
 /// The index of a CRAN-like repository, or the one package of a GitHub source.
 fn fetch_index(repo: &str) -> Result<Index> {
     if git::is_git_id(repo) {
+        println!("Reading DESCRIPTION from {repo}...");
         git::fetch_index(repo)
     } else {
+        println!("Fetching package index from {repo}...");
         fetch(repo)
     }
+}
+
+fn list_archive(repo: &str, name: &str) -> Result<Vec<RVersion>> {
+    println!(" [checking] {name}: searching the archive of {repo}...");
+    fetch_archive_versions(repo, name)
 }
 
 impl Sources<'static> {
     pub fn network() -> Self {
         Self {
             index: &fetch_index,
-            archive_versions: &fetch_archive_versions,
+            archive_versions: &list_archive,
             archive_deps: &fetch_archive_deps,
         }
+    }
+}
+
+/// Keeps every index and archive listing that `inner` fetched, so a command
+/// that resolves several groups (`baler lock` does runtime, build and extras)
+/// downloads each one once instead of once per group. Lives for one command.
+pub struct Remembered<'a> {
+    inner: &'a Sources<'a>,
+    indexes: RefCell<HashMap<String, Index>>,
+    listings: RefCell<HashMap<(String, String), Vec<RVersion>>>,
+}
+
+impl<'a> Remembered<'a> {
+    pub fn new(inner: &'a Sources<'a>) -> Self {
+        Self { inner, indexes: RefCell::default(), listings: RefCell::default() }
+    }
+
+    pub fn index(&self, repo: &str) -> Result<Index> {
+        if let Some(known) = self.indexes.borrow().get(repo) {
+            return Ok(known.clone());
+        }
+        let fetched = (self.inner.index)(repo)?;
+        self.indexes.borrow_mut().insert(repo.to_owned(), fetched.clone());
+        Ok(fetched)
+    }
+
+    pub fn archive_versions(&self, repo: &str, name: &str) -> Result<Vec<RVersion>> {
+        let key = (repo.to_owned(), name.to_owned());
+        if let Some(known) = self.listings.borrow().get(&key) {
+            return Ok(known.clone());
+        }
+        let listed = (self.inner.archive_versions)(repo, name)?;
+        self.listings.borrow_mut().insert(key, listed.clone());
+        Ok(listed)
     }
 }
 
@@ -114,11 +155,6 @@ impl<'a> CranUniverse<'a> {
         if let Some(known) = self.indexes.borrow().get(repo) {
             return Ok(known.clone());
         }
-        if git::is_git_id(repo) {
-            println!("Reading DESCRIPTION from {repo}...");
-        } else {
-            println!("Fetching package index from {repo}...");
-        }
         let fetched = Rc::new((self.sources.index)(repo)?);
         self.indexes.borrow_mut().insert(repo.to_owned(), fetched.clone());
         Ok(fetched)
@@ -155,7 +191,6 @@ impl<'a> CranUniverse<'a> {
         if let Some(known) = self.archived.borrow().get(&key) {
             return Ok(known.clone());
         }
-        println!(" [checking] {name}: searching the archive of {repo}...");
         let listed = (self.sources.archive_versions)(repo, name)
             .with_context(|| format!("Failed to list the archived releases of '{name}'"))?;
         self.archived.borrow_mut().insert(key, listed.clone());

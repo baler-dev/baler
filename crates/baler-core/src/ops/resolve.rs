@@ -403,6 +403,18 @@ pub fn resolve_only(
     crate::cran::client::resolve_packages(&plan.packages, lock)
 }
 
+/// `resolve_only` with the repositories supplied by the caller.
+pub fn resolve_only_with(
+    plan: &ResolvedPlan,
+    lock: Option<&BalerLock>,
+    sources: &crate::cran::universe::Sources<'_>,
+) -> Result<std::collections::HashMap<String, (semver::Version, String)>> {
+    if plan.packages.is_empty() {
+        return Ok(std::collections::HashMap::new());
+    }
+    crate::cran::client::resolve_packages_with(&plan.packages, lock, sources)
+}
+
 /// Runs the plan. On a real (non-dry-run) install, returns everything
 /// that was resolved for R packages (direct and transitive). `install`
 /// discards it: the lock is only ever written by `baler lock`. A dry run
