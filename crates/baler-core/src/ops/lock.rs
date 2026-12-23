@@ -3,6 +3,7 @@ use std::collections::{btree_map::Entry, BTreeMap};
 use std::path::Path;
 
 use crate::baler_toml::{BalerToml, ModuleDep, PackageDep};
+use crate::cran::universe::{Remembered, Sources};
 use crate::lockfile::{self, BalerLock, LockGroup, LockedModule, PinnedPackage};
 use crate::ops::resolve;
 use crate::ops::module_graph::ModulePin;
@@ -172,6 +173,16 @@ pub fn run_with(path: &str, opts: &LockOptions) -> Result<()> {
         .map(|e| e.packages.clone())
         .filter(|deps| !deps.is_empty());
 
+    let network = Sources::network();
+    let remembered = Remembered::new(&network);
+    let index = |repo: &str| remembered.index(repo);
+    let archive_versions = |repo: &str, name: &str| remembered.archive_versions(repo, name);
+    let sources = Sources {
+        index: &index,
+        archive_versions: &archive_versions,
+        archive_deps: network.archive_deps,
+    };
+
     let mut pinned: BTreeMap<String, PinnedPackage> = BTreeMap::new();
     let mut module_pins: Vec<ModulePin> = Vec::new();
     let groups = [
@@ -188,7 +199,7 @@ pub fn run_with(path: &str, opts: &LockOptions) -> Result<()> {
             seed.as_ref().map(|l| l.modules.as_slice()).unwrap_or(&[]);
         let (plan, pins) = plan_for_group(&toml, group, &package_deps, modules, locked_modules)?;
         module_pins.extend(pins);
-        let group_pins = resolve::resolve_only(&plan, seed.as_ref())?;
+        let group_pins = resolve::resolve_only_with(&plan, seed.as_ref(), &sources)?;
         for (name, (version, repo)) in group_pins {
             match pinned.entry(name) {
                 Entry::Vacant(slot) => {
